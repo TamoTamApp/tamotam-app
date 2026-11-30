@@ -113,12 +113,16 @@ export default function EditEventScreen({ navigation, route }: any) {
     analytics().logEvent("custom_log", {
       description: "--- Analytics: screens -> EditEventScreen -> getUserLocationHandler",
     });
-    setError(new Error(""));
-    setIsLoading(true);
 
-    if (Platform.OS !== "web") {
-      const { status } =
-        await Location.requestForegroundPermissionsAsync();
+    // Keep the camera on the event. Permission lets the user dot render.
+    // getCurrentPositionAsync is not called: on Android it crashes, and the
+    // edit screen should stay on the saved coordinates.
+    if (Platform.OS === "web") {
+      return;
+    }
+
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
 
       analytics().logEvent("custom_log", {
         description: "--- Analytics: screens -> EditEventScreen -> getUserLocationHandler, status: " + status,
@@ -126,42 +130,15 @@ export default function EditEventScreen({ navigation, route }: any) {
       analytics().logEvent("custom_log", {
         description: "--- Analytics: screens -> EditEventScreen -> getUserLocationHandler, Platform.OS: " + Platform.OS,
       });
-    }
-
-    try {
-      const location: Location.LocationObject = await Location.getCurrentPositionAsync({});
-
-      analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> EditEventScreen -> getUserLocationHandler -> try, location: " + location,
-      });
-      setInitialRegionValue({
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-        latitudeDelta: 10,
-        longitudeDelta: 10,
-      });
     } catch (error: unknown) {
       if (error instanceof Error) {
-        setInitialRegionValue({
-          latitude: 52.3676,
-          longitude: 4.9041,
-          latitudeDelta: 10,
-          longitudeDelta: 10,
-        });
-
         analytics().logEvent("custom_log", {
           description: "--- Analytics: screens -> EditEventScreen -> getUserLocationHandler -> catch, error: " + error,
         });
         crashlytics().recordError(error);
-        setError(new Error(error.message));
       }
-    } finally {
-      analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> EditEventScreen -> getUserLocationHandler -> finally",
-      });
-      setIsLoading(false);
     }
-  }, [dispatch, setError, setIsLoading]);
+  }, []);
 
   useEffect(() => {
     analytics().logEvent("custom_log", {
