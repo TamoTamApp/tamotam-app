@@ -1,6 +1,7 @@
 internal import Expo
 import FirebaseCore
 import GoogleMaps
+import ObjectiveC
 import React
 import ReactAppDependencyProvider
 
@@ -15,6 +16,10 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    // The iOS 27 simulator rejects NSDataWritingAtomic in tmp (EPERM). React
+    // Native uses that option when saving the Metro bundle, so drop it.
+    swizzleDevBundleWrite()
+
     let delegate = ReactNativeDelegate()
     let factory = ExpoReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()
@@ -32,6 +37,41 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
 FirebaseApp.configure()
 // @generated end @react-native-firebase/app-didFinishLaunchingWithOptions
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+}
+
+private let installDevBundleWriteSwizzle: Void = swizzleDevBundleWrite()
+
+private func swizzleDevBundleWrite() {
+  let selectorName = "writeToFile:options:error:"
+  let classNames = ["NSData", "NSMutableData", "__NSCFData"]
+  for className in classNames {
+    guard let cls = NSClassFromString(className) else {
+      NSLog("TamoTam swizzle: missing class \(className)")
+      continue
+    }
+    let selector = NSSelectorFromString(selectorName)
+    guard let method = class_getInstanceMethod(cls, selector) else {
+      NSLog("TamoTam swizzle: \(className) has no \(selectorName)")
+      continue
+    }
+    let original = method_getImplementation(method)
+    typealias WriteFn = @convention(c) (
+      AnyObject, Selector, NSString, UInt, UnsafeMutablePointer<NSError?>?
+    ) -> Bool
+    let block: @convention(block) (
+      AnyObject, NSString, UInt, UnsafeMutablePointer<NSError?>?
+    ) -> Bool = { obj, path, options, error in
+      var writeOptions = options
+      if path.contains("ReactNativeDevBundle.js") {
+        NSLog("TamoTam swizzle: stripping atomic write for \(path)")
+        writeOptions &= ~UInt(NSData.WritingOptions.atomic.rawValue)
+      }
+      let write = unsafeBitCast(original, to: WriteFn.self)
+      return write(obj, selector, path, writeOptions, error)
+    }
+    method_setImplementation(method, imp_implementationWithBlock(block))
+    NSLog("TamoTam swizzle: installed \(className) \(selectorName)")
   }
 }
 

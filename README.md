@@ -88,6 +88,8 @@ Alternatively, `expo run:ios --configuration Release`, for production version.
 1. `eas build -p android`
 2. `eas build -p ios`
 
+For an Android release, comment out `.env` in `.gitignore` before the build. EAS only uploads files that are not ignored, and the release build needs `.env` so `GOOGLE_MAPS_API` is generated for the Android manifest. Restore the `.env` ignore line after the build if that file should stay out of git.
+
 ## Architecture
 
 We're using `Redux`, but the easiest to understand the architecture is the image below with `Flux` architecture, which in fact is really similar. However, it's important to note we're using 1 store, like in `Redux` architecture.
