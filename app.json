@@ -14,7 +14,7 @@
     "ios": {
       "supportsTablet": true,
       "requireFullScreen": true,
-      "buildNumber": "0.10.1",
+      "buildNumber": "101",
       "googleServicesFile": "./GoogleService-Info.plist",
       "bundleIdentifier": "com.tamotam.application",
       "appleTeamId": "9D3QHQ7CMS",
