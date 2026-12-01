@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "425706026242",
+    "project_id": "tamotam-application",
+    "storage_bucket": "tamotam-application.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:425706026242:android:4fc88a4a6a8b239135fe1b",
+        "android_client_info": {
+          "package_name": "com.tamotam.application"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "425706026242-spbok9bpo4mh565gq2eoftfq1qt8n5p6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAaWbAiWI5gohTUOQIylJSuOrgUX7Wjyik"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "425706026242-spbok9bpo4mh565gq2eoftfq1qt8n5p6.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "425706026242-30a8dpl3du56blco2mdcnqtc3icq5gdf.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.tamotam.application"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

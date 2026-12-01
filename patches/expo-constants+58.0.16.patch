@@ -1,0 +1,28 @@
+diff --git a/node_modules/expo-constants/scripts/get-app-config-android.gradle b/node_modules/expo-constants/scripts/get-app-config-android.gradle
+--- a/node_modules/expo-constants/scripts/get-app-config-android.gradle
++++ b/node_modules/expo-constants/scripts/get-app-config-android.gradle
+@@ -3,13 +3,22 @@
+ import org.apache.tools.ant.taskdefs.condition.Os
+ 
+ 
++// Android Studio starts Gradle with PATH=/usr/bin:/bin:/usr/sbin:/sbin, so a bare
++// `node` command cannot be resolved even after PATH is updated in settings.gradle.
++def nodeExecutable = System.getenv("NODE_BINARY")
++if (!nodeExecutable || !new File(nodeExecutable).canExecute()) {
++  nodeExecutable = ["/opt/homebrew/bin/node", "/usr/local/bin/node"].find { candidate ->
++    new File(candidate).canExecute()
++  } ?: "node"
++}
++
+ def expoConstantsDir = project.providers.exec {
+   workingDir(projectDir)
+-  commandLine("node", "-e", "console.log(require('path').dirname(require.resolve('expo-constants/package.json')));")
++  commandLine(nodeExecutable, "-e", "console.log(require('path').dirname(require.resolve('expo-constants/package.json')));")
+ }.standardOutput.asText.get().trim()
+ 
+ def config = project.hasProperty("react") ? project.react : [];
+-def nodeExecutableAndArgs = config.nodeExecutableAndArgs ?: ["node"]
++def nodeExecutableAndArgs = config.nodeExecutableAndArgs ?: [nodeExecutable]
+ 
+ afterEvaluate {
+   def expoGradleExtension = gradle.extensions.findByName("expoGradle")

@@ -1,0 +1,81 @@
+diff --git a/node_modules/@react-navigation/stack/src/views/Stack/Card.tsx b/node_modules/@react-navigation/stack/src/views/Stack/Card.tsx
+--- a/node_modules/@react-navigation/stack/src/views/Stack/Card.tsx
++++ b/node_modules/@react-navigation/stack/src/views/Stack/Card.tsx
+@@ -2,7 +2,6 @@
+ import * as React from 'react';
+ import {
+   Animated,
+-  InteractionManager,
+   Platform,
+   StyleProp,
+   StyleSheet,
+@@ -246,16 +245,11 @@
+   };
+ 
+   private handleStartInteraction = () => {
+-    if (this.interactionHandle === undefined) {
+-      this.interactionHandle = InteractionManager.createInteractionHandle();
+-    }
++    // InteractionManager was removed from React Native 0.88.
+   };
+ 
+   private handleEndInteraction = () => {
+-    if (this.interactionHandle !== undefined) {
+-      InteractionManager.clearInteractionHandle(this.interactionHandle);
+-      this.interactionHandle = undefined;
+-    }
++    this.interactionHandle = undefined;
+   };
+ 
+   private handleGestureStateChange = ({
+diff --git a/node_modules/@react-navigation/stack/lib/module/views/Stack/Card.js b/node_modules/@react-navigation/stack/lib/module/views/Stack/Card.js
+--- a/node_modules/@react-navigation/stack/lib/module/views/Stack/Card.js
++++ b/node_modules/@react-navigation/stack/lib/module/views/Stack/Card.js
+@@ -1,7 +1,7 @@
+ function _extends() { _extends = Object.assign ? Object.assign.bind() : function (target) { for (var i = 1; i < arguments.length; i++) { var source = arguments[i]; for (var key in source) { if (Object.prototype.hasOwnProperty.call(source, key)) { target[key] = source[key]; } } } return target; }; return _extends.apply(this, arguments); }
+ import Color from 'color';
+ import * as React from 'react';
+-import { Animated, InteractionManager, Platform, StyleSheet, View } from 'react-native';
++import { Animated, Platform, StyleSheet, View } from 'react-native';
+ import { forModalPresentationIOS } from '../../TransitionConfigs/CardStyleInterpolators';
+ import CardAnimationContext from '../../utils/CardAnimationContext';
+ import getDistanceForDirection from '../../utils/getDistanceForDirection';
+@@ -161,15 +161,10 @@
+     (_this$ref$current = this.ref.current) === null || _this$ref$current === void 0 ? void 0 : _this$ref$current.setPointerEvents(pointerEvents);
+   };
+   handleStartInteraction = () => {
+-    if (this.interactionHandle === undefined) {
+-      this.interactionHandle = InteractionManager.createInteractionHandle();
+-    }
++    // InteractionManager was removed from React Native 0.88.
+   };
+   handleEndInteraction = () => {
+-    if (this.interactionHandle !== undefined) {
+-      InteractionManager.clearInteractionHandle(this.interactionHandle);
+-      this.interactionHandle = undefined;
+-    }
++    this.interactionHandle = undefined;
+   };
+   handleGestureStateChange = _ref5 => {
+     let {
+diff --git a/node_modules/@react-navigation/stack/lib/commonjs/views/Stack/Card.js b/node_modules/@react-navigation/stack/lib/commonjs/views/Stack/Card.js
+--- a/node_modules/@react-navigation/stack/lib/commonjs/views/Stack/Card.js
++++ b/node_modules/@react-navigation/stack/lib/commonjs/views/Stack/Card.js
+@@ -170,15 +170,10 @@
+     (_this$ref$current = this.ref.current) === null || _this$ref$current === void 0 ? void 0 : _this$ref$current.setPointerEvents(pointerEvents);
+   };
+   handleStartInteraction = () => {
+-    if (this.interactionHandle === undefined) {
+-      this.interactionHandle = _reactNative.InteractionManager.createInteractionHandle();
+-    }
++    // InteractionManager was removed from React Native 0.88.
+   };
+   handleEndInteraction = () => {
+-    if (this.interactionHandle !== undefined) {
+-      _reactNative.InteractionManager.clearInteractionHandle(this.interactionHandle);
+-      this.interactionHandle = undefined;
+-    }
++    this.interactionHandle = undefined;
+   };
+   handleGestureStateChange = _ref5 => {
+     let {

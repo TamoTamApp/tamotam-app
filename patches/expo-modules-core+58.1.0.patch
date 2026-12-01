@@ -1,0 +1,24 @@
+diff --git a/node_modules/expo-modules-core/expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/gradle/ExpoGradleHelperExtension.kt b/node_modules/expo-modules-core/expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/gradle/ExpoGradleHelperExtension.kt
+--- a/node_modules/expo-modules-core/expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/gradle/ExpoGradleHelperExtension.kt
++++ b/node_modules/expo-modules-core/expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/gradle/ExpoGradleHelperExtension.kt
+@@ -13,6 +13,11 @@
+  * For example, to resolve the React Native directory, we need to run an external process.
+  * This can add up - it's better to run it once and cache the result.
+  */
++private fun nodeExecutable(): String =
++  System.getenv("NODE_BINARY")?.takeIf { File(it).canExecute() }
++    ?: listOf("/opt/homebrew/bin/node", "/usr/local/bin/node").firstOrNull { File(it).canExecute() }
++    ?: "node"
++
+ open class ExpoGradleHelperExtension {
+   /**
+    * Cached React Native directory
+@@ -43,7 +48,7 @@
+     reactNativeDir = reactNativeDirFromSource ?: File(
+       project.providers.exec { env ->
+         env.workingDir(project.rootDir)
+-        env.commandLine("node", "--print", "require.resolve('react-native/package.json')")
++        env.commandLine(nodeExecutable(), "--print", "require.resolve('react-native/package.json')")
+       }.standardOutput.asText.get().trim()
+     ).parentFile
+ 

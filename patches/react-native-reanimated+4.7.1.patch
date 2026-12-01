@@ -1,0 +1,53 @@
+diff --git a/node_modules/react-native-reanimated/android/build.gradle.kts b/node_modules/react-native-reanimated/android/build.gradle.kts
+--- a/node_modules/react-native-reanimated/android/build.gradle.kts
++++ b/node_modules/react-native-reanimated/android/build.gradle.kts
+@@ -25,6 +25,11 @@
+     apply(plugin = "org.jetbrains.kotlin.android")
+ }
+ 
++fun nodeExecutable(): String =
++    System.getenv("NODE_BINARY")?.takeIf { File(it).canExecute() }
++        ?: listOf("/opt/homebrew/bin/node", "/usr/local/bin/node").firstOrNull { File(it).canExecute() }
++        ?: "node"
++
+ fun safeExtGet(prop: String, fallback: Any?): Any? =
+     if (rootProject.extensions.extraProperties.has(prop)) rootProject.extensions.extraProperties.get(prop) else fallback
+ 
+@@ -37,7 +42,9 @@
+ }
+ 
+ fun resolveReactNativeDirectory(): File {
+-    val reactNativeLocationProperty = safeAppExtGet("REACT_NATIVE_NODE_MODULES_DIR", null)
++    val reactNativeLocationProperty =
++        safeExtGet("REACT_NATIVE_NODE_MODULES_DIR", null)
++            ?: safeAppExtGet("REACT_NATIVE_NODE_MODULES_DIR", null)
+     if (reactNativeLocationProperty != null) {
+         return when (reactNativeLocationProperty) {
+             is File -> reactNativeLocationProperty
+@@ -50,7 +57,7 @@
+     val reactNativePackage = file(
+         providers.exec {
+             workingDir(rootDir)
+-            commandLine("node", "--print", "require.resolve('react-native/package.json')")
++            commandLine(nodeExecutable(), "--print", "require.resolve('react-native/package.json')")
+         }.standardOutput.asText.get().trim()
+     )
+     if (reactNativePackage.exists()) {
+@@ -282,7 +289,7 @@
+ 
+ val validateReactNativeVersionResult = providers.exec {
+     workingDir(projectDir.path)
+-    commandLine("node", "./../scripts/validate-react-native-version.js", REACT_NATIVE_VERSION)
++    commandLine(nodeExecutable(), "./../scripts/validate-react-native-version.js", REACT_NATIVE_VERSION)
+     isIgnoreExitValue = true
+ }
+ 
+@@ -299,7 +306,7 @@
+ 
+ val validateWorkletsBuildResult = providers.exec {
+     workingDir(projectDir.path)
+-    commandLine("node", "./../scripts/validate-worklets-build.js")
++    commandLine(nodeExecutable(), "./../scripts/validate-worklets-build.js")
+     isIgnoreExitValue = true
+ }
+ 
