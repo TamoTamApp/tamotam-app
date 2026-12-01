@@ -24,11 +24,9 @@ export function regionFromCoordinates(latitude: number, longitude: number): Regi
 }
 
 /**
- * expo-location 15.1.1 is built against play-services-location 16.0.0, where
- * FusedLocationProviderClient is a class. react-native-maps 1.11.3 depends on
- * play-services-location 21.0.1, where that type is an interface. Gradle keeps
- * 21.0.1, so Location.getCurrentPositionAsync crashes on Android with
- * IncompatibleClassChangeError. iOS does not use that class.
+ * Android does not call getCurrentPositionAsync. The map recenters from its
+ * own user-location event. iOS reads the current position, with a timeout,
+ * and that read does not hide the map.
  */
 export function canReadCurrentPosition(platform: string): boolean {
   return platform === "ios";

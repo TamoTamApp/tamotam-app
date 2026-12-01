@@ -114,9 +114,8 @@ export default function EditEventScreen({ navigation, route }: any) {
       description: "--- Analytics: screens -> EditEventScreen -> getUserLocationHandler",
     });
 
-    // Keep the camera on the event. Permission lets the user dot render.
-    // getCurrentPositionAsync is not called: on Android it crashes, and the
-    // edit screen should stay on the saved coordinates.
+    // Keep the camera on the saved event. Permission lets the user dot render.
+    // This screen does not request a fresh GPS fix.
     if (Platform.OS === "web") {
       return;
     }
