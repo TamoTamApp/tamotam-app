@@ -2571,7 +2571,7 @@ DEPENDENCIES:
   - React-microtasksnativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/microtasks`)
   - React-mutationobservernativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver`)
   - react-native-config (from `../node_modules/react-native-config`)
-  - react-native-maps/Google (from `/Users/danieldanielecki/Downloads/tamotam-app/node_modules/react-native-maps`)
+  - react-native-maps/Google (from `/Users/danieldanielecki/Developer/tamotam-app/node_modules/react-native-maps`)
   - "react-native-netinfo (from `../node_modules/@react-native-community/netinfo`)"
   - react-native-safe-area-context (from `../node_modules/react-native-safe-area-context`)
   - React-NativeModulesApple (from `../node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios`)
@@ -2771,7 +2771,7 @@ EXTERNAL SOURCES:
   react-native-config:
     :path: "../node_modules/react-native-config"
   react-native-maps:
-    :path: "/Users/danieldanielecki/Downloads/tamotam-app/node_modules/react-native-maps"
+    :path: "/Users/danieldanielecki/Developer/tamotam-app/node_modules/react-native-maps"
   react-native-netinfo:
     :path: "../node_modules/@react-native-community/netinfo"
   react-native-safe-area-context:
