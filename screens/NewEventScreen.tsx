@@ -34,6 +34,12 @@ import {
   TextInput,
 } from "react-native";
 import { Button, HelperText } from "react-native-paper";
+import {
+  FALLBACK_REGION,
+  canReadCurrentPosition,
+  readPositionWithTimeout,
+  regionFromCoordinates,
+} from "../helpers/deviceRegion";
 import { Coordinate } from "../interfaces/coordinate";
 import { Event } from "../interfaces/event";
 import { HeaderButtons, Item } from "react-navigation-header-buttons";
@@ -47,17 +53,13 @@ export default function NewEventScreen({ navigation, route }: any) {
   const dispatch: any = useDispatch();
   const internetState: NetInfoState = useNetInfo();
   const mapRef: MutableRefObject<null> = useRef<null>(null);
+  const centeredOnUser: MutableRefObject<boolean> = useRef<boolean>(false);
   const [dateTimeError, setDateTimeError] = useState<string>("");
   const [dateTimeMode, setDateTimeMode] = useState<string | any>("");
   const [descriptionValue, setDescriptionValue] = useState<string>("");
   const [error, setError] = useState<Error>(new Error(""));
   const [imageUrlStorage, setImageUrlStorage] = useState("");
-  const [initialRegionValue, setInitialRegionValue] = useState<Region>({
-    latitude: 0,
-    longitude: 0,
-    latitudeDelta: 0,
-    longitudeDelta: 0,
-  });
+  const [initialRegionValue, setInitialRegionValue] = useState<Region>(FALLBACK_REGION);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [locationError, setLocationError] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<any | Date>();
@@ -107,12 +109,13 @@ export default function NewEventScreen({ navigation, route }: any) {
     analytics().logEvent("custom_log", {
       description: "--- Analytics: screens -> NewEventScreen -> getUserLocationHandler",
     });
-    setError(new Error(""));
-    setIsLoading(true);
 
-    if (Platform.OS !== "web") {
-      const { status } =
-        await Location.requestForegroundPermissionsAsync();
+    if (Platform.OS === "web") {
+      return;
+    }
+
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
 
       analytics().logEvent("custom_log", {
         description: "--- Analytics: screens -> NewEventScreen -> getUserLocationHandler, status: " + status,
@@ -120,42 +123,26 @@ export default function NewEventScreen({ navigation, route }: any) {
       analytics().logEvent("custom_log", {
         description: "--- Analytics: screens -> NewEventScreen -> getUserLocationHandler, Platform.OS: " + Platform.OS,
       });
-    }
+      if (status !== "granted" || !canReadCurrentPosition(Platform.OS)) {
+        return;
+      }
 
-    try {
-      const location: Location.LocationObject = await Location.getCurrentPositionAsync({});
-
-      analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> NewEventScreen -> getUserLocationHandler -> try, location: " + location,
-      });
-      setInitialRegionValue({
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-        latitudeDelta: 10,
-        longitudeDelta: 10,
-      });
+      const coords: { latitude: number; longitude: number } | null = await readPositionWithTimeout(
+        () => Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      );
+      if (coords && !centeredOnUser.current) {
+        centeredOnUser.current = true;
+        setInitialRegionValue(regionFromCoordinates(coords.latitude, coords.longitude));
+      }
     } catch (error: unknown) {
       if (error instanceof Error) {
-        setInitialRegionValue({
-          latitude: 52.3676,
-          longitude: 4.9041,
-          latitudeDelta: 10,
-          longitudeDelta: 10,
-        });
-
         analytics().logEvent("custom_log", {
           description: "--- Analytics: screens -> NewEventScreen -> getUserLocationHandler -> catch, error: " + error,
         });
         crashlytics().recordError(error);
-        setError(new Error(error.message));
       }
-    } finally {
-      analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> NewEventScreen -> getUserLocationHandler -> finally",
-      });
-      setIsLoading(false);
     }
-  }, [dispatch, setError, setIsLoading]);
+  }, []);
 
   useEffect(() => {
     analytics().logEvent("custom_log", {
@@ -363,6 +350,23 @@ export default function NewEventScreen({ navigation, route }: any) {
         followsUserLocation={true}
         initialRegion={initialRegionValue}
         onPress={onLocationChange}
+        onUserLocationChange={(event) => {
+          const coordinate: { latitude?: number; longitude?: number } | undefined =
+            event?.nativeEvent?.coordinate;
+          if (
+            centeredOnUser.current ||
+            coordinate?.latitude == null ||
+            coordinate.longitude == null
+          ) {
+            return;
+          }
+          centeredOnUser.current = true;
+          const nextRegion: Region = regionFromCoordinates(coordinate.latitude, coordinate.longitude);
+          setInitialRegionValue(nextRegion);
+          const map: { animateToRegion?: (region: Region, duration: number) => void } | null =
+            mapRef.current as { animateToRegion?: (region: Region, duration: number) => void } | null;
+          map?.animateToRegion?.(nextRegion, 400);
+        }}
         provider={PROVIDER_GOOGLE}
         ref={mapRef}
         showsUserLocation={true}

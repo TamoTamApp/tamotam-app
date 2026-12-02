@@ -102,8 +102,8 @@ android {
         applicationId 'com.tamotam.application'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 100
-        versionName "0.10.0"
+        versionCode 101
+        versionName "0.10.1"
         resValue "string", "build_config_package", "com.tamotam.application"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""

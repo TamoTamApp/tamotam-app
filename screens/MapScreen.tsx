@@ -40,6 +40,12 @@ import {
 } from "react-native";
 import { Button } from "react-native-paper";
 import { Callout, Marker, PROVIDER_GOOGLE } from "react-native-maps";
+import {
+  FALLBACK_REGION,
+  canReadCurrentPosition,
+  readPositionWithTimeout,
+  regionFromCoordinates,
+} from "../helpers/deviceRegion";
 import { Event } from "../interfaces/event";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Region } from "../interfaces/region";
@@ -53,18 +59,14 @@ export default function MapScreen() {
   const events: Event[] = useSelector((state: any) => state.events.events);
   const internetState: NetInfoState = useNetInfo();
   const mapRef: MutableRefObject<null> = useRef<null>(null);
+  const centeredOnUser: MutableRefObject<boolean> = useRef<boolean>(false);
   const savedEvents: Event[] = useSelector(
     (state: any) => state.events.savedEvents
   );
 
   const [error, setError] = useState<Error>(new Error());
   const [filteredEvents, setFilteredEvents] = useState<Event[]>([]);
-  const [initialRegionValue, setInitialRegionValue] = useState<Region>({
-    latitude: 0,
-    longitude: 0,
-    latitudeDelta: 0,
-    longitudeDelta: 0,
-  });
+  const [initialRegionValue, setInitialRegionValue] = useState<Region>(FALLBACK_REGION);
   const [isEndDateSelected, setIsEndDateSelected] = useState<boolean>(false);
   const [isFiltering, setIsFiltering] = useState<boolean>(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
@@ -157,8 +159,20 @@ export default function MapScreen() {
         }
       }
 
-      const eventsParsed: Event[] = JSON.parse(eventsInJSONString);
-      if (new Date().getTime() >= expirationEventsDateParsed.getTime() || eventsInJSONString === null) {
+      let eventsParsed: Event[] | null = null;
+      if (typeof eventsInJSONString === "string") {
+        try {
+          const parsed: unknown = JSON.parse(eventsInJSONString);
+          eventsParsed = Array.isArray(parsed) ? parsed as Event[] : null;
+        } catch {
+          eventsParsed = null;
+        }
+      }
+      const expiryMs: number = expirationEventsDateParsed instanceof Date
+        ? expirationEventsDateParsed.getTime()
+        : Number.NaN;
+      // Unreadable cache or expiry used to throw and skip the fetch.
+      if (!Number.isFinite(expiryMs) || new Date().getTime() >= expiryMs || eventsParsed === null) {
         const promiseBikeRegEvents: void = dispatch(fetchBikeRegEvents());
         const promisePredictHqEvents: void = dispatch(fetchPredictHqEvents());
         const promiseRunRegEvents: void = dispatch(fetchRunRegEvents());
@@ -238,16 +252,37 @@ export default function MapScreen() {
     loadEvents();
   }, [loadEvents]);
 
+  const moveMapToCoordinates: (latitude: number, longitude: number) => void = (
+    latitude: number,
+    longitude: number,
+  ) => {
+    if (centeredOnUser.current) {
+      return;
+    }
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return;
+    }
+    centeredOnUser.current = true;
+    const nextRegion: Region = regionFromCoordinates(latitude, longitude);
+    setInitialRegionValue(nextRegion);
+    const map: { animateToRegion?: (region: Region, duration: number) => void } | null =
+      mapRef.current as { animateToRegion?: (region: Region, duration: number) => void } | null;
+    map?.animateToRegion?.(nextRegion, 400);
+  };
+
   const getUserLocationHandler: () => Promise<void> = useCallback(async () => {
     analytics().logEvent("custom_log", {
       description: "--- Analytics: screens -> MapScreen -> getUserLocationHandler",
     });
-    setError(new Error(""));
-    setIsLoading(true);
 
-    if (Platform.OS !== "web") {
-      const { status } =
-        await Location.requestForegroundPermissionsAsync();
+    // Location must not flip isLoading. That flag unmounts the map, so a GPS
+    // read that never settles leaves fetched events off the screen.
+    if (Platform.OS === "web") {
+      return;
+    }
+
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
 
       analytics().logEvent("custom_log", {
         description: "--- Analytics: screens -> MapScreen -> getUserLocationHandler, status: " + status,
@@ -255,42 +290,25 @@ export default function MapScreen() {
       analytics().logEvent("custom_log", {
         description: "--- Analytics: screens -> MapScreen -> getUserLocationHandler, Platform.OS: " + Platform.OS,
       });
-    }
+      if (status !== "granted" || !canReadCurrentPosition(Platform.OS)) {
+        return;
+      }
 
-    try {
-      const location: Location.LocationObject = await Location.getCurrentPositionAsync({});
-
-      analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> MapScreen -> getUserLocationHandler -> try, location.coords.latitude: " + location.coords.latitude.toString,
-      });
-      setInitialRegionValue({
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-        latitudeDelta: 10,
-        longitudeDelta: 10,
-      });
+      const coords: { latitude: number; longitude: number } | null = await readPositionWithTimeout(
+        () => Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      );
+      if (coords) {
+        moveMapToCoordinates(coords.latitude, coords.longitude);
+      }
     } catch (error: unknown) {
       if (error instanceof Error) {
-        setInitialRegionValue({
-          latitude: 52.3676,
-          longitude: 4.9041,
-          latitudeDelta: 10,
-          longitudeDelta: 10,
-        });
-
         analytics().logEvent("custom_log", {
           description: "--- Analytics: screens -> MapScreen -> getUserLocationHandler -> catch, error: " + error,
         });
         crashlytics().recordError(error);
-        setError(new Error(error.message));
       }
-    } finally {
-      analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> MapScreen -> getUserLocationHandler -> finally",
-      });
-      setIsLoading(false);
     }
-  }, [dispatch, setError, setIsLoading]);
+  }, []);
 
   useEffect(() => {
     analytics().logEvent("custom_log", {
@@ -491,6 +509,14 @@ export default function MapScreen() {
           customMapStyle={CustomMapStyles.CUSTOM_MAP_STYLES}
           followsUserLocation={true}
           initialRegion={initialRegionValue}
+          onUserLocationChange={(event) => {
+            const coordinate: { latitude?: number; longitude?: number } | undefined =
+              event?.nativeEvent?.coordinate;
+            if (coordinate?.latitude == null || coordinate.longitude == null) {
+              return;
+            }
+            moveMapToCoordinates(coordinate.latitude, coordinate.longitude);
+          }}
           provider={PROVIDER_GOOGLE}
           ref={mapRef}
           showsUserLocation={true}
