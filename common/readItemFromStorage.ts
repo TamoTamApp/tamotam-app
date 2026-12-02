@@ -1,20 +1,22 @@
 
+
 import { analytics, crashlytics } from "../helpers/firebase";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from "react-native";
 import { Event } from "../interfaces/event";
-import { isCursorWindowError, readEventsCache } from "./eventsCache";
 
 export const readItemFromStorage: () => Promise<Event[] | null> = async () => {
-  let eventsParsed: Event[] | null = null;
+  let eventsParsed: Event[] = [];
 
   try {
-    eventsParsed = await readEventsCache();
+    const eventsInJSONString: any = await AsyncStorage.getItem("EVENTS_ASYNC_STORAGE");
+    eventsParsed = JSON.parse(eventsInJSONString);
 
     analytics().logEvent("custom_log", {
-      description: "--- Analytics: common -> readItemFromStorage -> try, events count: " + (eventsParsed ? eventsParsed.length : 0),
+      description: "--- Analytics: common -> readItemFromStorage -> try, eventsInJSONString: " + eventsInJSONString,
     });
   } catch (error: unknown) {
-    if (error instanceof Error && !isCursorWindowError(error)) {
+    if (error instanceof Error) {
       Alert.alert(
         "Error ❌",
         "Problem with reading events from a local device.",

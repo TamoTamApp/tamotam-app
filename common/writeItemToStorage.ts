@@ -1,15 +1,18 @@
 
+
 import { analytics, crashlytics } from "../helpers/firebase";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from "react-native";
 import { Event } from "../interfaces/event";
-import { writeEventsCache } from "./eventsCache";
 
 export const writeItemToStorage: (eventsToAsyncStorage: Event[]) => Promise<void> = async (eventsToAsyncStorage: Event[]) => {
+  const eventsInJSONString: string = JSON.stringify(eventsToAsyncStorage);
+
   try {
-    await writeEventsCache(eventsToAsyncStorage);
+    await AsyncStorage.setItem("EVENTS_ASYNC_STORAGE", eventsInJSONString);
 
     analytics().logEvent("custom_log", {
-      description: "--- Analytics: common -> writeItemToStorage -> try, events count: " + eventsToAsyncStorage.length,
+      description: "--- Analytics: common -> writeItemToStorage -> try, eventsInJSONString: " + eventsInJSONString,
     });
   } catch (error: unknown) {
     if (error instanceof Error) {

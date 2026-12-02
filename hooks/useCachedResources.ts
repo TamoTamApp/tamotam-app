@@ -4,7 +4,7 @@ import * as SplashScreen from "expo-splash-screen";
 
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function useCachedResources() {
   const [isLoadingComplete, setLoadingComplete] = useState(false);
@@ -17,7 +17,6 @@ export default function useCachedResources() {
         // Load fonts
         await Font.loadAsync({
           ...Ionicons.font,
-          ...MaterialIcons.font,
           "boiling-demo": require("../assets/fonts/Boiling-BlackDemo.ttf"),
           "space-mono": require("../assets/fonts/SpaceMono-Regular.ttf"),
         });
