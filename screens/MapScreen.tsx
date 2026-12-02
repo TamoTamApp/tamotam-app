@@ -37,6 +37,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  View as PlainView,
 } from "react-native";
 import { Button } from "react-native-paper";
 import { Callout, Marker, PROVIDER_GOOGLE } from "react-native-maps";
@@ -46,6 +47,7 @@ import {
   readPositionWithTimeout,
   regionFromCoordinates,
 } from "../helpers/deviceRegion";
+import { readEventsCache } from "../common/eventsCache";
 import { Event } from "../interfaces/event";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Region } from "../interfaces/region";
@@ -103,12 +105,12 @@ export default function MapScreen() {
     try {
       const cacheExpiryTime: Date = new Date();
       const cacheIntervalInHours: number = 24 * 7;
-      const eventsInJSONString: any = await AsyncStorage.getItem("EVENTS_ASYNC_STORAGE");
+      const eventsParsed: Event[] | null = await readEventsCache();
       let expirationEventsDate: any;
       let expirationEventsDateParsed: any;
 
       analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, eventsInJSONString: " + eventsInJSONString,
+        description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, events count: " + (eventsParsed ? eventsParsed.length : 0),
       });
       try {
         expirationEventsDate = await AsyncStorage.getItem("EXPIRATION_DATE_ASYNC_STORAGE");
@@ -159,15 +161,6 @@ export default function MapScreen() {
         }
       }
 
-      let eventsParsed: Event[] | null = null;
-      if (typeof eventsInJSONString === "string") {
-        try {
-          const parsed: unknown = JSON.parse(eventsInJSONString);
-          eventsParsed = Array.isArray(parsed) ? parsed as Event[] : null;
-        } catch {
-          eventsParsed = null;
-        }
-      }
       const expiryMs: number = expirationEventsDateParsed instanceof Date
         ? expirationEventsDateParsed.getTime()
         : Number.NaN;
@@ -220,7 +213,7 @@ export default function MapScreen() {
         description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, new Date().getTime(): " + new Date().getTime(),
       });
       analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, eventsParsed: " + eventsParsed,
+        description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, eventsParsed count: " + eventsParsed.length,
       });
       dispatch(readItemFromStorage(eventsParsed));
     } catch (error: unknown) {
@@ -471,44 +464,24 @@ export default function MapScreen() {
     );
   };
 
-  const Map: () => React.JSX.Element = () => (
+  return (
     <>
       <View style={styles.centered}>
-        <View style={styles.filterIconContainer}>
-          <TouchableOpacity
-            onPress={onShowFilter}
-            style={{
-              backgroundColor:
-                colorScheme === "dark"
-                  ? Colors.dark.background
-                  : Colors.light.background,
-              padding: 10,
-            }}
-          >
-            <MaterialIcons
-              color={
-                colorScheme === "dark"
-                  ? Colors.dark.text
-                  : Colors.light.text
-              }
-              name="filter-list"
-              size={24}
-            />
-          </TouchableOpacity>
-        </View>
         <MapView
+          animationEnabled={false}
           clusterColor={
             colorScheme === "dark"
-              ? Colors.dark.background
-              : Colors.light.background
+              ? Colors.dark.text
+              : Colors.light.text
           }
           clusterFontFamily={"boiling-demo"}
           clusterTextColor={
-            colorScheme === "dark" ? Colors.dark.text : Colors.light.text
+            colorScheme === "dark" ? Colors.dark.background : Colors.light.background
           }
           customMapStyle={CustomMapStyles.CUSTOM_MAP_STYLES}
           followsUserLocation={true}
           initialRegion={initialRegionValue}
+          tracksViewChanges={true}
           onUserLocationChange={(event) => {
             const coordinate: { latitude?: number; longitude?: number } | undefined =
               event?.nativeEvent?.coordinate;
@@ -524,16 +497,21 @@ export default function MapScreen() {
           {/* TODO: After outsourcing/refactoring fetching the data in store adjust the markers after API will stop returning 402. */}
           {
             eventsOnMap.map((event: Event) => {
+              const markerImage = event.isUserEvent
+                ? require("../assets/images/icon-map-user-event.png")
+                : require("../assets/images/icon-map-tamotam-event.png");
               return new Date().getTime() < new Date(event.date).getTime() ? (
                 <Marker
                   coordinate={{
-                    latitude: event.latitude ? event.latitude : 32.2332,
-                    longitude: event.longitude ? event.longitude : 5.213,
+                    latitude: Number.isFinite(Number(event.latitude))
+                      ? Number(event.latitude)
+                      : 32.2332,
+                    longitude: Number.isFinite(Number(event.longitude))
+                      ? Number(event.longitude)
+                      : 5.213,
                   }}
-                  icon={
-                    event.isUserEvent ?
-                      require("../assets/images/icon-map-user-event.png") : require("../assets/images/icon-map-tamotam-event.png")
-                  }
+                  icon={markerImage}
+                  image={markerImage}
                   key={event.id}
                   onCalloutPress={() => saveEventHandler(event)} // For Android.
                   tracksViewChanges={false}>
@@ -666,6 +644,28 @@ export default function MapScreen() {
         </MapView>
       </View>
 
+      <PlainView collapsable={false} style={styles.filterIconContainer}>
+        <TouchableOpacity
+          onPress={onShowFilter}
+          style={{
+            backgroundColor:
+              colorScheme === "dark"
+                ? Colors.dark.background
+                : Colors.light.background,
+            padding: 10,
+          }}
+        >
+          <MaterialIcons
+            color={
+              colorScheme === "dark"
+                ? Colors.dark.text
+                : Colors.light.text
+            }
+            name="filter-list"
+            size={24}
+          />
+        </TouchableOpacity>
+      </PlainView>
       <Modal
         animationType="slide"
         transparent={true}
@@ -767,8 +767,6 @@ export default function MapScreen() {
       </Modal>
     </>
   );
-
-  return <Map />;
 }
 
 const styles = StyleSheet.create({
