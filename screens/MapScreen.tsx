@@ -5,6 +5,7 @@ import useColorScheme from "../hooks/useColorScheme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Colors from "../constants/Colors";
 import CustomMapStyles from "../constants/CustomMapStyles";
+import EventClusterMarker from "../components/EventClusterMarker";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import MapView from "react-native-map-clustering";
 import React, {
@@ -481,7 +482,6 @@ export default function MapScreen() {
           customMapStyle={CustomMapStyles.CUSTOM_MAP_STYLES}
           followsUserLocation={true}
           initialRegion={initialRegionValue}
-          tracksViewChanges={true}
           onUserLocationChange={(event) => {
             const coordinate: { latitude?: number; longitude?: number } | undefined =
               event?.nativeEvent?.coordinate;
@@ -492,6 +492,17 @@ export default function MapScreen() {
           }}
           provider={PROVIDER_GOOGLE}
           ref={mapRef}
+          renderCluster={(cluster) => (
+            <EventClusterMarker
+              key={`cluster-${cluster.id}`}
+              clusterColor={cluster.clusterColor}
+              clusterFontFamily={cluster.clusterFontFamily}
+              clusterTextColor={cluster.clusterTextColor}
+              geometry={cluster.geometry}
+              onPress={cluster.onPress}
+              properties={cluster.properties}
+            />
+          )}
           showsUserLocation={true}
           style={styles.map}>
           {/* TODO: After outsourcing/refactoring fetching the data in store adjust the markers after API will stop returning 402. */}

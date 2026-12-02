@@ -19,6 +19,12 @@ export const SET_EVENTS = 'SET_EVENTS';
 export const fetchSeatGeekEvents: () => (dispatch: Dispatch) => void = () => {
   return async (dispatch: Dispatch) => {
     let eventsInStorage: Event[] | null | any = await readItemFromStorage();
+    if (Array.isArray(eventsInStorage) && eventsInStorage.length > 0) {
+      dispatch({
+        type: SET_EVENTS,
+        events: [...eventsInStorage],
+      });
+    }
 
     for (let page: number = 0; page < SEATGEEK_NUMBER_OF_PAGES; page++) {
       await axios({
@@ -26,8 +32,9 @@ export const fetchSeatGeekEvents: () => (dispatch: Dispatch) => void = () => {
         url: `https://api.seatgeek.com/2/events?client_id=${SEATGEEK_CLIENT_ID}&client_secret=${SEATGEEK_SECRET}&per_page=${SEATGEEK_PAGE_SIZE}`,
       })
         .then((response: AxiosResponse<any, any>) => {
+          const pageEvents: Event[] = [];
           for (const id in response.data.events) {
-            eventsInStorage.push({
+            pageEvents.push({
               id: 'seatgeek' + response.data.events[id].id,
               date: new Date(response.data.events[id].datetime_local),
               description: response.data.events[id].description,
@@ -36,6 +43,13 @@ export const fetchSeatGeekEvents: () => (dispatch: Dispatch) => void = () => {
               longitude: response.data.events[id].venue.location.lon,
               isUserEvent: false,
               title: response.data.events[id].title,
+            });
+          }
+          if (pageEvents.length > 0) {
+            eventsInStorage.push(...pageEvents);
+            dispatch({
+              type: SET_EVENTS,
+              events: pageEvents,
             });
           }
           analytics().logEvent('custom_log', {
@@ -61,10 +75,6 @@ export const fetchSeatGeekEvents: () => (dispatch: Dispatch) => void = () => {
           });
         });
     }
-    dispatch({
-      type: SET_EVENTS,
-      events: eventsInStorage,
-    });
     writeItemToStorage(eventsInStorage);
   };
 };
