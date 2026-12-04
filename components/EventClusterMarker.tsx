@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Marker } from "react-native-maps";
 
@@ -42,9 +42,10 @@ function markerSize(points: number): { width: number; height: number; size: numb
 }
 
 /**
- * Cluster bubbles are custom marker views. On iOS, leaving tracksViewChanges
- * on while later events are still arriving holds every bubble until the last
- * update. Each bubble draws itself, then stops tracking so it stays visible.
+ * Cluster bubbles are custom marker views. A real phone is slower than the
+ * simulator, so stopping tracking on a timer froze an empty bitmap and the
+ * bubble never appeared. Tracking stays on until the bubble has laid out,
+ * then stops so later pages do not wipe it.
  */
 export default function EventClusterMarker({
   clusterColor,
@@ -55,28 +56,46 @@ export default function EventClusterMarker({
   properties,
 }: Props) {
   const points: number = properties.point_count;
+  const longitude: number = geometry.coordinates[0];
+  const latitude: number = geometry.coordinates[1];
   const { width, height, fontSize, size } = markerSize(points);
   const [tracksViewChanges, setTracksViewChanges] = useState<boolean>(true);
+  const hideTracking: React.MutableRefObject<ReturnType<typeof setTimeout> | null> =
+    useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setTracksViewChanges(true);
-    const timeout: ReturnType<typeof setTimeout> = setTimeout(() => {
+    return () => {
+      if (hideTracking.current) {
+        clearTimeout(hideTracking.current);
+      }
+    };
+  }, [points, latitude, longitude]);
+
+  const onBubbleLayout = () => {
+    if (hideTracking.current) {
+      clearTimeout(hideTracking.current);
+    }
+    hideTracking.current = setTimeout(() => {
       setTracksViewChanges(false);
-    }, 400);
-    return () => clearTimeout(timeout);
-  }, [points, geometry.coordinates[0], geometry.coordinates[1]]);
+    }, 300);
+  };
+
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    return null;
+  }
 
   return (
     <Marker
       coordinate={{
-        longitude: geometry.coordinates[0],
-        latitude: geometry.coordinates[1],
+        longitude,
+        latitude,
       }}
       onPress={onPress}
       style={{ zIndex: points + 1 }}
       tracksViewChanges={tracksViewChanges}
     >
-      <View style={[styles.container, { width, height }]}>
+      <View onLayout={onBubbleLayout} style={[styles.container, { width, height }]}>
         <View
           style={[
             styles.wrapper,

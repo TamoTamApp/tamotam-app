@@ -32,7 +32,6 @@ import {
   ActivityIndicator,
   Alert,
   ColorSchemeName,
-  Dimensions,
   Image,
   Platform,
   StyleSheet,
@@ -269,8 +268,8 @@ export default function MapScreen() {
       description: "--- Analytics: screens -> MapScreen -> getUserLocationHandler",
     });
 
-    // Location must not flip isLoading. That flag unmounts the map, so a GPS
-    // read that never settles leaves fetched events off the screen.
+    // Location must not flip isLoading. That flag covers the map, so a GPS
+    // read that never settles hides the events.
     if (Platform.OS === "web") {
       return;
     }
@@ -393,17 +392,6 @@ export default function MapScreen() {
     }
   };
 
-  if (isLoading || events.length < 1) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator
-          color={colorScheme === "dark" ? Colors.dark.text : Colors.light.text}
-          size="large"
-        />
-      </View>
-    );
-  }
-
   if (internetState.isConnected === false) {
     return (
       <View style={styles.centered}>
@@ -467,7 +455,7 @@ export default function MapScreen() {
 
   return (
     <>
-      <View style={styles.centered}>
+      <PlainView collapsable={false} style={styles.mapContainer}>
         <MapView
           animationEnabled={false}
           clusterColor={
@@ -480,7 +468,9 @@ export default function MapScreen() {
             colorScheme === "dark" ? Colors.dark.background : Colors.light.background
           }
           customMapStyle={CustomMapStyles.CUSTOM_MAP_STYLES}
-          followsUserLocation={true}
+          followsUserLocation={false}
+          googleRenderer="LEGACY"
+          userInterfaceStyle="light"
           initialRegion={initialRegionValue}
           onUserLocationChange={(event) => {
             const coordinate: { latitude?: number; longitude?: number } | undefined =
@@ -653,7 +643,15 @@ export default function MapScreen() {
             })
           }
         </MapView>
-      </View>
+        {(isLoading || events.length < 1) ? (
+          <PlainView pointerEvents="none" style={styles.loadingOverlay}>
+            <ActivityIndicator
+              color={colorScheme === "dark" ? Colors.dark.text : Colors.light.text}
+              size="large"
+            />
+          </PlainView>
+        ) : null}
+      </PlainView>
 
       <PlainView collapsable={false} style={styles.filterIconContainer}>
         <TouchableOpacity
@@ -819,9 +817,21 @@ const styles = StyleSheet.create({
     shadowRadius: 15,
     width: Platform.OS === "android" ? 350 : 290,
   },
+  loadingOverlay: {
+    alignItems: "center",
+    bottom: 0,
+    justifyContent: "center",
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0,
+  },
   map: {
-    height: Dimensions.get("window").height,
-    width: Dimensions.get("window").width,
+    ...StyleSheet.absoluteFillObject,
+  },
+  mapContainer: {
+    backgroundColor: "#ebe3cd",
+    flex: 1,
   },
   modalContainer: {
     borderRadius: 50,
