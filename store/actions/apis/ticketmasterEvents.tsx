@@ -17,7 +17,12 @@ export const SET_EVENTS = 'SET_EVENTS';
 export const fetchTicketmasterEvents: () => (dispatch: any) => void = () => {
   return async (dispatch: any) => {
     let eventsInStorage: Event[] | null | any = await readItemFromStorage();
-    let ticketmasterEventsArrayFromSet: Event[] = [];
+    if (Array.isArray(eventsInStorage) && eventsInStorage.length > 0) {
+      dispatch({
+        type: SET_EVENTS,
+        events: [...eventsInStorage],
+      });
+    }
 
     const ticketmasterCountries: string[] = [
       'AT',
@@ -48,8 +53,9 @@ export const fetchTicketmasterEvents: () => (dispatch: any) => void = () => {
           url: `https://app.ticketmaster.com/discovery/v2/events.json?countryCode=${country}&apikey=${TICKETMASTER_API_KEY}&size=${TICKETMASTER_SIZE}&page=${page}`,
         })
           .then((response: AxiosResponse<any, any>) => {
+            const pageEvents: Event[] = [];
             for (const id in response.data._embedded.events) {
-              eventsInStorage.push({
+              pageEvents.push({
                 id: 'ticketmaster' + response.data._embedded.events[id].id,
                 date: new Date(
                   response.data._embedded.events[id].dates.start.dateTime,
@@ -66,6 +72,13 @@ export const fetchTicketmasterEvents: () => (dispatch: any) => void = () => {
                   response.data._embedded.events[id]._embedded.venues[0]
                     .location.longitude,
                 title: response.data._embedded.events[id].name,
+              });
+            }
+            if (pageEvents.length > 0) {
+              eventsInStorage.push(...pageEvents);
+              dispatch({
+                type: SET_EVENTS,
+                events: pageEvents,
               });
             }
             analytics().logEvent('custom_log', {
@@ -92,11 +105,6 @@ export const fetchTicketmasterEvents: () => (dispatch: any) => void = () => {
           });
       }
     }
-    ticketmasterEventsArrayFromSet = Array.from(new Set(eventsInStorage));
-    dispatch({
-      type: SET_EVENTS,
-      events: ticketmasterEventsArrayFromSet,
-    });
-    writeItemToStorage(ticketmasterEventsArrayFromSet);
+    writeItemToStorage(eventsInStorage);
   };
 };

@@ -2,7 +2,7 @@
   "expo": {
     "name": "TamoTam",
     "slug": "TamoTam",
-    "version": "0.10.1",
+    "version": "0.10.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": ["myapp", "com.tamotam.application"],
@@ -14,7 +14,7 @@
     "ios": {
       "supportsTablet": true,
       "requireFullScreen": true,
-      "buildNumber": "101",
+      "buildNumber": "103",
       "googleServicesFile": "./GoogleService-Info.plist",
       "bundleIdentifier": "com.tamotam.application",
       "appleTeamId": "9D3QHQ7CMS",
@@ -50,7 +50,7 @@
       },
       "googleServicesFile": "./google-services.json",
       "package": "com.tamotam.application",
-      "versionCode": 101,
+      "versionCode": 103,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
