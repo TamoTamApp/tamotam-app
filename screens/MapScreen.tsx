@@ -5,6 +5,7 @@ import useColorScheme from "../hooks/useColorScheme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Colors from "../constants/Colors";
 import CustomMapStyles from "../constants/CustomMapStyles";
+import EventClusterMarker from "../components/EventClusterMarker";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import MapView from "react-native-map-clustering";
 import React, {
@@ -21,7 +22,7 @@ import { fetchPredictHqEvents } from "../store/actions/apis/predictHqEvents";
 import { fetchRunRegEvents } from "../store/actions/apis/runRegEvents";
 import { fetchSeatGeekEvents } from "../store/actions/apis/seatGeekEvents";
 import { fetchSkiRegEvents } from "../store/actions/apis/skiRegEvents";
-import { fetchTicketmasterEvents } from "../store/actions/apis/ticketmasterEvents";
+import { fetchTicketmasterEvents, fetchTicketmasterEventsNear } from "../store/actions/apis/ticketmasterEvents";
 import { fetchTriRegEvents } from "../store/actions/apis/triRegEvents";
 import { fetchUsersEvents } from "../store/actions/apis/usersEvents";
 import { readItemFromStorage, saveEvent } from "../store/actions/events";
@@ -31,12 +32,12 @@ import {
   ActivityIndicator,
   Alert,
   ColorSchemeName,
-  Dimensions,
   Image,
   Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
+  View as PlainView,
 } from "react-native";
 import { Button } from "react-native-paper";
 import { Callout, Marker, PROVIDER_GOOGLE } from "react-native-maps";
@@ -46,6 +47,7 @@ import {
   readPositionWithTimeout,
   regionFromCoordinates,
 } from "../helpers/deviceRegion";
+import { readEventsCache } from "../common/eventsCache";
 import { Event } from "../interfaces/event";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Region } from "../interfaces/region";
@@ -99,16 +101,22 @@ export default function MapScreen() {
     });
     setError(new Error(""));
     setIsLoading(true);
+    dispatch(
+      fetchTicketmasterEventsNear(
+        FALLBACK_REGION.latitude,
+        FALLBACK_REGION.longitude,
+      ),
+    );
 
     try {
       const cacheExpiryTime: Date = new Date();
       const cacheIntervalInHours: number = 24 * 7;
-      const eventsInJSONString: any = await AsyncStorage.getItem("EVENTS_ASYNC_STORAGE");
+      const eventsParsed: Event[] | null = await readEventsCache();
       let expirationEventsDate: any;
       let expirationEventsDateParsed: any;
 
       analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, eventsInJSONString: " + eventsInJSONString,
+        description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, events count: " + (eventsParsed ? eventsParsed.length : 0),
       });
       try {
         expirationEventsDate = await AsyncStorage.getItem("EXPIRATION_DATE_ASYNC_STORAGE");
@@ -159,15 +167,6 @@ export default function MapScreen() {
         }
       }
 
-      let eventsParsed: Event[] | null = null;
-      if (typeof eventsInJSONString === "string") {
-        try {
-          const parsed: unknown = JSON.parse(eventsInJSONString);
-          eventsParsed = Array.isArray(parsed) ? parsed as Event[] : null;
-        } catch {
-          eventsParsed = null;
-        }
-      }
       const expiryMs: number = expirationEventsDateParsed instanceof Date
         ? expirationEventsDateParsed.getTime()
         : Number.NaN;
@@ -220,7 +219,7 @@ export default function MapScreen() {
         description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, new Date().getTime(): " + new Date().getTime(),
       });
       analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, eventsParsed: " + eventsParsed,
+        description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, eventsParsed count: " + eventsParsed.length,
       });
       dispatch(readItemFromStorage(eventsParsed));
     } catch (error: unknown) {
@@ -265,6 +264,7 @@ export default function MapScreen() {
     centeredOnUser.current = true;
     const nextRegion: Region = regionFromCoordinates(latitude, longitude);
     setInitialRegionValue(nextRegion);
+    dispatch(fetchTicketmasterEventsNear(latitude, longitude));
     const map: { animateToRegion?: (region: Region, duration: number) => void } | null =
       mapRef.current as { animateToRegion?: (region: Region, duration: number) => void } | null;
     map?.animateToRegion?.(nextRegion, 400);
@@ -275,8 +275,8 @@ export default function MapScreen() {
       description: "--- Analytics: screens -> MapScreen -> getUserLocationHandler",
     });
 
-    // Location must not flip isLoading. That flag unmounts the map, so a GPS
-    // read that never settles leaves fetched events off the screen.
+    // Location must not flip isLoading. That flag covers the map, so a GPS
+    // read that never settles hides the events.
     if (Platform.OS === "web") {
       return;
     }
@@ -399,17 +399,6 @@ export default function MapScreen() {
     }
   };
 
-  if (isLoading || events.length < 1) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator
-          color={colorScheme === "dark" ? Colors.dark.text : Colors.light.text}
-          size="large"
-        />
-      </View>
-    );
-  }
-
   if (internetState.isConnected === false) {
     return (
       <View style={styles.centered}>
@@ -471,43 +460,24 @@ export default function MapScreen() {
     );
   };
 
-  const Map: () => React.JSX.Element = () => (
+  return (
     <>
-      <View style={styles.centered}>
-        <View style={styles.filterIconContainer}>
-          <TouchableOpacity
-            onPress={onShowFilter}
-            style={{
-              backgroundColor:
-                colorScheme === "dark"
-                  ? Colors.dark.background
-                  : Colors.light.background,
-              padding: 10,
-            }}
-          >
-            <MaterialIcons
-              color={
-                colorScheme === "dark"
-                  ? Colors.dark.text
-                  : Colors.light.text
-              }
-              name="filter-list"
-              size={24}
-            />
-          </TouchableOpacity>
-        </View>
+      <PlainView collapsable={false} style={styles.mapContainer}>
         <MapView
+          animationEnabled={false}
           clusterColor={
             colorScheme === "dark"
-              ? Colors.dark.background
-              : Colors.light.background
+              ? Colors.dark.text
+              : Colors.light.text
           }
           clusterFontFamily={"boiling-demo"}
           clusterTextColor={
-            colorScheme === "dark" ? Colors.dark.text : Colors.light.text
+            colorScheme === "dark" ? Colors.dark.background : Colors.light.background
           }
           customMapStyle={CustomMapStyles.CUSTOM_MAP_STYLES}
-          followsUserLocation={true}
+          followsUserLocation={false}
+          googleRenderer="LEGACY"
+          userInterfaceStyle="light"
           initialRegion={initialRegionValue}
           onUserLocationChange={(event) => {
             const coordinate: { latitude?: number; longitude?: number } | undefined =
@@ -519,21 +489,37 @@ export default function MapScreen() {
           }}
           provider={PROVIDER_GOOGLE}
           ref={mapRef}
+          renderCluster={(cluster) => (
+            <EventClusterMarker
+              key={`cluster-${cluster.id}`}
+              clusterColor={cluster.clusterColor}
+              clusterFontFamily={cluster.clusterFontFamily}
+              clusterTextColor={cluster.clusterTextColor}
+              geometry={cluster.geometry}
+              onPress={cluster.onPress}
+              properties={cluster.properties}
+            />
+          )}
           showsUserLocation={true}
           style={styles.map}>
           {/* TODO: After outsourcing/refactoring fetching the data in store adjust the markers after API will stop returning 402. */}
           {
             eventsOnMap.map((event: Event) => {
+              const markerImage = event.isUserEvent
+                ? require("../assets/images/icon-map-user-event.png")
+                : require("../assets/images/icon-map-tamotam-event.png");
               return new Date().getTime() < new Date(event.date).getTime() ? (
                 <Marker
                   coordinate={{
-                    latitude: event.latitude ? event.latitude : 32.2332,
-                    longitude: event.longitude ? event.longitude : 5.213,
+                    latitude: Number.isFinite(Number(event.latitude))
+                      ? Number(event.latitude)
+                      : 32.2332,
+                    longitude: Number.isFinite(Number(event.longitude))
+                      ? Number(event.longitude)
+                      : 5.213,
                   }}
-                  icon={
-                    event.isUserEvent ?
-                      require("../assets/images/icon-map-user-event.png") : require("../assets/images/icon-map-tamotam-event.png")
-                  }
+                  icon={markerImage}
+                  image={markerImage}
                   key={event.id}
                   onCalloutPress={() => saveEventHandler(event)} // For Android.
                   tracksViewChanges={false}>
@@ -664,8 +650,38 @@ export default function MapScreen() {
             })
           }
         </MapView>
-      </View>
+        {(isLoading || events.length < 1) ? (
+          <PlainView pointerEvents="none" style={styles.loadingOverlay}>
+            <ActivityIndicator
+              color={colorScheme === "dark" ? Colors.dark.text : Colors.light.text}
+              size="large"
+            />
+          </PlainView>
+        ) : null}
+      </PlainView>
 
+      <PlainView collapsable={false} style={styles.filterIconContainer}>
+        <TouchableOpacity
+          onPress={onShowFilter}
+          style={{
+            backgroundColor:
+              colorScheme === "dark"
+                ? Colors.dark.background
+                : Colors.light.background,
+            padding: 10,
+          }}
+        >
+          <MaterialIcons
+            color={
+              colorScheme === "dark"
+                ? Colors.dark.text
+                : Colors.light.text
+            }
+            name="filter-list"
+            size={24}
+          />
+        </TouchableOpacity>
+      </PlainView>
       <Modal
         animationType="slide"
         transparent={true}
@@ -767,8 +783,6 @@ export default function MapScreen() {
       </Modal>
     </>
   );
-
-  return <Map />;
 }
 
 const styles = StyleSheet.create({
@@ -810,9 +824,21 @@ const styles = StyleSheet.create({
     shadowRadius: 15,
     width: Platform.OS === "android" ? 350 : 290,
   },
+  loadingOverlay: {
+    alignItems: "center",
+    bottom: 0,
+    justifyContent: "center",
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0,
+  },
   map: {
-    height: Dimensions.get("window").height,
-    width: Dimensions.get("window").width,
+    flex: 1,
+  },
+  mapContainer: {
+    backgroundColor: "#ebe3cd",
+    flex: 1,
   },
   modalContainer: {
     borderRadius: 50,

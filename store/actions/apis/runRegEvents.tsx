@@ -15,6 +15,12 @@ export const SET_EVENTS = 'SET_EVENTS';
 export const fetchRunRegEvents: () => (dispatch: any) => void = () => {
   return async (dispatch: any) => {
     let eventsInStorage: Event[] | null | any = await readItemFromStorage();
+    if (Array.isArray(eventsInStorage) && eventsInStorage.length > 0) {
+      dispatch({
+        type: SET_EVENTS,
+        events: [...eventsInStorage],
+      });
+    }
 
     for (let page: number = 0; page < RUNREG_NUMBER_OF_PAGES; page++) {
       await axios({
@@ -22,6 +28,7 @@ export const fetchRunRegEvents: () => (dispatch: any) => void = () => {
         url: `https://www.runreg.com/api/search?startpage=${page}`,
       })
         .then((response: AxiosResponse<any, any>) => {
+          const pageEvents: Event[] = [];
           for (const EventId in response.data.MatchingEvents) {
             const arrayByDashSignDivider =
               response.data.MatchingEvents[EventId].EventDate.match(/\d+/g);
@@ -36,7 +43,7 @@ export const fetchRunRegEvents: () => (dispatch: any) => void = () => {
               (arrayByDashSignDivider[1].slice(0, 2) * 3.6e6 +
                 arrayByDashSignDivider[1].slice(-2) * 6e4);
 
-            eventsInStorage.push({
+            pageEvents.push({
               id: 'runreg' + response.data.MatchingEvents[EventId].EventId,
               date: new Date(dateInMilliseconds),
               description: response.data.MatchingEvents[EventId].PresentedBy,
@@ -45,6 +52,13 @@ export const fetchRunRegEvents: () => (dispatch: any) => void = () => {
               latitude: response.data.MatchingEvents[EventId].Latitude,
               longitude: response.data.MatchingEvents[EventId].Longitude,
               title: response.data.MatchingEvents[EventId].EventName,
+            });
+          }
+          if (pageEvents.length > 0) {
+            eventsInStorage.push(...pageEvents);
+            dispatch({
+              type: SET_EVENTS,
+              events: pageEvents,
             });
           }
           analytics().logEvent('custom_log', {
@@ -70,10 +84,6 @@ export const fetchRunRegEvents: () => (dispatch: any) => void = () => {
           });
         });
     }
-    dispatch({
-      type: SET_EVENTS,
-      events: eventsInStorage,
-    });
     writeItemToStorage(eventsInStorage);
   };
 };
