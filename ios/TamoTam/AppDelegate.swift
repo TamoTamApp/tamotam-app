@@ -27,6 +27,12 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
     reactNativeDelegate = delegate
     reactNativeFactory = factory
 
+    // Google Maps 9 draws a blank map on the iOS 27 simulator with the Metal
+    // renderer. The simulator uses the OpenGL renderer instead.
+    #if targetEnvironment(simulator)
+    GMSServices.setMetalRendererEnabled(false)
+    #endif
+
     if let mapsApiKey = RNCConfig.env(for: "GOOGLE_MAPS_API") {
       GMSServices.provideAPIKey(mapsApiKey)
     }
@@ -62,13 +68,22 @@ private func swizzleDevBundleWrite() {
     let block: @convention(block) (
       AnyObject, NSString, UInt, UnsafeMutablePointer<NSError?>?
     ) -> Bool = { obj, path, options, error in
-      var writeOptions = options
-      if path.contains("ReactNativeDevBundle.js") {
-        NSLog("TamoTam swizzle: stripping atomic write for \(path)")
-        writeOptions &= ~UInt(NSData.WritingOptions.atomic.rawValue)
+      if path.contains("ReactNativeDevBundle.js"), let data = obj as? NSData {
+        let filePath = path as String
+        unlink(filePath)
+        let fd = open(filePath, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        if fd >= 0 {
+          let written = write(fd, data.bytes, data.length)
+          close(fd)
+          if written == data.length {
+            error?.pointee = nil
+            return true
+          }
+        }
+        NSLog("TamoTam swizzle: direct bundle write failed errno \(errno) for \(path)")
       }
       let write = unsafeBitCast(original, to: WriteFn.self)
-      return write(obj, selector, path, writeOptions, error)
+      return write(obj, selector, path, options, error)
     }
     method_setImplementation(method, imp_implementationWithBlock(block))
     NSLog("TamoTam swizzle: installed \(className) \(selectorName)")

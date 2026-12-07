@@ -108,3 +108,101 @@ export const fetchTicketmasterEvents: () => (dispatch: any) => void = () => {
     writeItemToStorage(eventsInStorage);
   };
 };
+
+const nearbyRequests = new Set<string>();
+
+function eventFromTicketmaster(raw: any): Event | null {
+  const venue = raw?._embedded?.venues?.[0];
+  const latitude = Number(venue?.location?.latitude);
+  const longitude = Number(venue?.location?.longitude);
+  const when = raw?.dates?.start?.dateTime || raw?.dates?.start?.localDate;
+  const date = new Date(when);
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    !Number.isFinite(date.getTime()) ||
+    date.getTime() <= Date.now()
+  ) {
+    return null;
+  }
+
+  return {
+    id: 'ticketmaster' + raw.id,
+    date,
+    description: venue?.city?.name || '',
+    imageUrl: raw?.images?.[0]?.url || '',
+    isUserEvent: false,
+    latitude,
+    longitude,
+    title: raw?.name || '',
+  };
+}
+
+export const fetchTicketmasterEventsNear = (
+  latitude: number,
+  longitude: number,
+) => {
+  return async (dispatch: any) => {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return;
+    }
+
+    const areaKey = `${latitude.toFixed(1)},${longitude.toFixed(1)}`;
+    if (nearbyRequests.has(areaKey)) {
+      return;
+    }
+    nearbyRequests.add(areaKey);
+
+    const pageEvents: Event[] = [];
+    try {
+      for (let page = 0; page < 2; page += 1) {
+        const response: AxiosResponse<any, any> = await axios({
+          method: 'GET',
+          url: 'https://app.ticketmaster.com/discovery/v2/events.json',
+          params: {
+            apikey: TICKETMASTER_API_KEY,
+            latlong: `${latitude},${longitude}`,
+            radius: 800,
+            unit: 'km',
+            size: 100,
+            page,
+            sort: 'date,asc',
+          },
+        });
+        const rawEvents = response.data?._embedded?.events;
+        if (!Array.isArray(rawEvents) || rawEvents.length === 0) {
+          break;
+        }
+        for (const raw of rawEvents) {
+          const event = eventFromTicketmaster(raw);
+          if (event) {
+            pageEvents.push(event);
+          }
+        }
+      }
+    } catch (error: unknown) {
+      nearbyRequests.delete(areaKey);
+      if (error instanceof Error) {
+        crashlytics().recordError(error);
+      }
+      return;
+    }
+
+    if (pageEvents.length === 0) {
+      return;
+    }
+
+    dispatch({
+      type: SET_EVENTS,
+      events: pageEvents,
+    });
+
+    const stored = await readItemFromStorage();
+    const existing: Event[] = Array.isArray(stored) ? stored : [];
+    const seen = new Set(existing.map((event: Event) => event.id));
+    const merged = existing.concat(
+      pageEvents.filter((event: Event) => !seen.has(event.id)),
+    );
+    writeItemToStorage(merged);
+  };
+};

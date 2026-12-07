@@ -22,7 +22,7 @@ import { fetchPredictHqEvents } from "../store/actions/apis/predictHqEvents";
 import { fetchRunRegEvents } from "../store/actions/apis/runRegEvents";
 import { fetchSeatGeekEvents } from "../store/actions/apis/seatGeekEvents";
 import { fetchSkiRegEvents } from "../store/actions/apis/skiRegEvents";
-import { fetchTicketmasterEvents } from "../store/actions/apis/ticketmasterEvents";
+import { fetchTicketmasterEvents, fetchTicketmasterEventsNear } from "../store/actions/apis/ticketmasterEvents";
 import { fetchTriRegEvents } from "../store/actions/apis/triRegEvents";
 import { fetchUsersEvents } from "../store/actions/apis/usersEvents";
 import { readItemFromStorage, saveEvent } from "../store/actions/events";
@@ -101,6 +101,12 @@ export default function MapScreen() {
     });
     setError(new Error(""));
     setIsLoading(true);
+    dispatch(
+      fetchTicketmasterEventsNear(
+        FALLBACK_REGION.latitude,
+        FALLBACK_REGION.longitude,
+      ),
+    );
 
     try {
       const cacheExpiryTime: Date = new Date();
@@ -258,6 +264,7 @@ export default function MapScreen() {
     centeredOnUser.current = true;
     const nextRegion: Region = regionFromCoordinates(latitude, longitude);
     setInitialRegionValue(nextRegion);
+    dispatch(fetchTicketmasterEventsNear(latitude, longitude));
     const map: { animateToRegion?: (region: Region, duration: number) => void } | null =
       mapRef.current as { animateToRegion?: (region: Region, duration: number) => void } | null;
     map?.animateToRegion?.(nextRegion, 400);
@@ -827,7 +834,7 @@ const styles = StyleSheet.create({
     top: 0,
   },
   map: {
-    ...StyleSheet.absoluteFillObject,
+    flex: 1,
   },
   mapContainer: {
     backgroundColor: "#ebe3cd",

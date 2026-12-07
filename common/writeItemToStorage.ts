@@ -5,6 +5,10 @@ import { Event } from "../interfaces/event";
 import { writeEventsCache } from "./eventsCache";
 
 export const writeItemToStorage: (eventsToAsyncStorage: Event[]) => Promise<void> = async (eventsToAsyncStorage: Event[]) => {
+  if (!Array.isArray(eventsToAsyncStorage)) {
+    return;
+  }
+
   try {
     await writeEventsCache(eventsToAsyncStorage);
 
