@@ -51,6 +51,23 @@ async function clearStoredEvents(): Promise<void> {
   await AsyncStorage.multiRemove(keys);
 }
 
+let inflightRead: Promise<Event[] | null> | null = null;
+
+/**
+ * The map used to read the whole cache once per source. Those parses blocked
+ * the first pins. Callers that start together share one read.
+ */
+export function readEventsCacheOnce(): Promise<Event[] | null> {
+  if (!inflightRead) {
+    inflightRead = readEventsCache()
+      .catch(() => null)
+      .finally(() => {
+        inflightRead = null;
+      });
+  }
+  return inflightRead;
+}
+
 export async function readEventsCache(): Promise<Event[] | null> {
   try {
     const countRaw: string | null = await AsyncStorage.getItem(CHUNK_COUNT_KEY);

@@ -70,7 +70,10 @@ export default function EventClusterMarker({
         clearTimeout(hideTracking.current);
       }
     };
-  }, [points, latitude, longitude]);
+    // The count is the only thing the snapshot must refresh. Updating on
+    // every coordinate change turned tracking back on for every bubble when
+    // a large page arrived, which is what ran the phone out of memory.
+  }, [points]);
 
   const onBubbleLayout = () => {
     if (hideTracking.current) {

@@ -2,7 +2,7 @@
 import { analytics, crashlytics } from "../../../helpers/firebase";
 import axios, { AxiosResponse } from 'axios';
 
-import readItemFromStorage from '../../../common/readItemFromStorage';
+import { publishStoredEvents } from '../../../common/publishStoredEvents';
 import writeItemToStorage from '../../../common/writeItemToStorage';
 import { Dispatch } from 'redux';
 import { Event } from '../../../interfaces/event';
@@ -18,13 +18,8 @@ export const SET_EVENTS = 'SET_EVENTS';
 
 export const fetchSeatGeekEvents: () => (dispatch: Dispatch) => void = () => {
   return async (dispatch: Dispatch) => {
-    let eventsInStorage: Event[] | null | any = await readItemFromStorage();
-    if (Array.isArray(eventsInStorage) && eventsInStorage.length > 0) {
-      dispatch({
-        type: SET_EVENTS,
-        events: [...eventsInStorage],
-      });
-    }
+    const storedPromise: Promise<Event[]> = publishStoredEvents(dispatch);
+    const fetched: Event[] = [];
 
     for (let page: number = 0; page < SEATGEEK_NUMBER_OF_PAGES; page++) {
       await axios({
@@ -46,7 +41,7 @@ export const fetchSeatGeekEvents: () => (dispatch: Dispatch) => void = () => {
             });
           }
           if (pageEvents.length > 0) {
-            eventsInStorage.push(...pageEvents);
+            fetched.push(...pageEvents);
             dispatch({
               type: SET_EVENTS,
               events: pageEvents,
@@ -54,8 +49,8 @@ export const fetchSeatGeekEvents: () => (dispatch: Dispatch) => void = () => {
           }
           analytics().logEvent('custom_log', {
             description:
-              '--- Analytics: store -> actions -> seatGeekEvents -> fetchSeatGeekEvents -> try, eventsInStorage: ' +
-              eventsInStorage,
+              '--- Analytics: store -> actions -> seatGeekEvents -> fetchSeatGeekEvents -> try, pageEvents: ' +
+              pageEvents.length,
           });
         })
         .catch((error: unknown) => {
@@ -75,6 +70,8 @@ export const fetchSeatGeekEvents: () => (dispatch: Dispatch) => void = () => {
           });
         });
     }
+    const eventsInStorage: Event[] = await storedPromise;
+    eventsInStorage.push(...fetched);
     writeItemToStorage(eventsInStorage);
   };
 };

@@ -2,7 +2,7 @@
 import { analytics, crashlytics } from "../../../helpers/firebase";
 import axios, { AxiosResponse } from 'axios';
 
-import readItemFromStorage from '../../../common/readItemFromStorage';
+import { publishStoredEvents } from '../../../common/publishStoredEvents';
 import writeItemToStorage from '../../../common/writeItemToStorage';
 import { Event } from '../../../interfaces/event';
 import {
@@ -16,7 +16,8 @@ export const SET_EVENTS = 'SET_EVENTS';
 
 export const fetchPredictHqEvents: () => (dispatch: any) => void = () => {
   return async (dispatch: any) => {
-    let eventsInStorage: Event[] | null | any = await readItemFromStorage();
+    const storedPromise: Promise<Event[]> = publishStoredEvents(dispatch);
+    const fetched: Event[] = [];
 
     await axios({
       headers: {
@@ -32,7 +33,7 @@ export const fetchPredictHqEvents: () => (dispatch: any) => void = () => {
     })
       .then((response: AxiosResponse<any, any>) => {
         for (const id in response.data.results) {
-          eventsInStorage.push({
+          fetched.push({
             id: 'predicthq' + response.data.results[id].id,
             date: new Date(response.data.results[id].start),
             description: response.data.results[id].description,
@@ -43,10 +44,16 @@ export const fetchPredictHqEvents: () => (dispatch: any) => void = () => {
             title: response.data.results[id].title,
           });
         }
+        if (fetched.length > 0) {
+          dispatch({
+            type: SET_EVENTS,
+            events: fetched,
+          });
+        }
         analytics().logEvent('custom_log', {
           description:
-            '--- Analytics: store -> actions -> skiRegEvents -> fetchPredictHqEvents -> try, eventsInStorage: ' +
-            eventsInStorage,
+            '--- Analytics: store -> actions -> skiRegEvents -> fetchPredictHqEvents -> try, fetched: ' +
+            fetched.length,
         });
       })
       .catch((error: unknown) => {
@@ -59,11 +66,9 @@ export const fetchPredictHqEvents: () => (dispatch: any) => void = () => {
           crashlytics().recordError(error);
         }
       })
-      .finally(() => {
-        dispatch({
-          type: SET_EVENTS,
-          events: eventsInStorage,
-        });
+      .finally(async () => {
+        const eventsInStorage: Event[] = await storedPromise;
+        eventsInStorage.push(...fetched);
         writeItemToStorage(eventsInStorage);
         analytics().logEvent('custom_log', {
           description:

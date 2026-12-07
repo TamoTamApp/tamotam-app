@@ -2,7 +2,7 @@
 import { analytics, crashlytics } from "../../../helpers/firebase";
 import axios, { AxiosResponse } from 'axios';
 
-import readItemFromStorage from '../../../common/readItemFromStorage';
+import { publishStoredEvents } from '../../../common/publishStoredEvents';
 import writeItemToStorage from '../../../common/writeItemToStorage';
 import { Event } from '../../../interfaces/event';
 import {
@@ -14,13 +14,8 @@ export const SET_EVENTS = 'SET_EVENTS';
 
 export const fetchBikeRegEvents: () => (dispatch: any) => void = () => {
   return async (dispatch: any) => {
-    let eventsInStorage: Event[] | null | any = await readItemFromStorage();
-    if (Array.isArray(eventsInStorage) && eventsInStorage.length > 0) {
-      dispatch({
-        type: SET_EVENTS,
-        events: [...eventsInStorage],
-      });
-    }
+    const storedPromise: Promise<Event[]> = publishStoredEvents(dispatch);
+    const fetched: Event[] = [];
 
     for (let page: number = 0; page < BIKEREG_NUMBER_OF_PAGES; page++) {
       await axios({
@@ -55,7 +50,7 @@ export const fetchBikeRegEvents: () => (dispatch: any) => void = () => {
             });
           }
           if (pageEvents.length > 0) {
-            eventsInStorage.push(...pageEvents);
+            fetched.push(...pageEvents);
             dispatch({
               type: SET_EVENTS,
               events: pageEvents,
@@ -63,8 +58,8 @@ export const fetchBikeRegEvents: () => (dispatch: any) => void = () => {
           }
           analytics().logEvent('custom_log', {
             description:
-              '--- Analytics: store -> actions -> bikeRegEvents -> fetchBikeRegEvents -> try, eventsInStorage: ' +
-              eventsInStorage,
+              '--- Analytics: store -> actions -> bikeRegEvents -> fetchBikeRegEvents -> try, pageEvents: ' +
+              pageEvents.length,
           });
         })
         .catch((error: unknown) => {
@@ -84,6 +79,8 @@ export const fetchBikeRegEvents: () => (dispatch: any) => void = () => {
           });
         });
     }
+    const eventsInStorage: Event[] = await storedPromise;
+    eventsInStorage.push(...fetched);
     writeItemToStorage(eventsInStorage);
   };
 };

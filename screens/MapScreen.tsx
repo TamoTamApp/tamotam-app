@@ -47,7 +47,7 @@ import {
   readPositionWithTimeout,
   regionFromCoordinates,
 } from "../helpers/deviceRegion";
-import { readEventsCache } from "../common/eventsCache";
+import { readEventsCacheOnce } from "../common/eventsCache";
 import { Event } from "../interfaces/event";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Region } from "../interfaces/region";
@@ -111,13 +111,60 @@ export default function MapScreen() {
     try {
       const cacheExpiryTime: Date = new Date();
       const cacheIntervalInHours: number = 24 * 7;
-      const eventsParsed: Event[] | null = await readEventsCache();
+      // The cache blob is large. Do not start that read until the source
+      // requests are already on the wire, or the parse blocks the first pins.
+      let eventsParsedPromise: Promise<Event[] | null> | null = null;
       let expirationEventsDate: any;
       let expirationEventsDateParsed: any;
+      let startedFetches = false;
 
-      analytics().logEvent("custom_log", {
-        description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, events count: " + (eventsParsed ? eventsParsed.length : 0),
-      });
+      const startFetches: () => void = () => {
+        if (startedFetches) {
+          return;
+        }
+        startedFetches = true;
+        const promiseBikeRegEvents: void = dispatch(fetchBikeRegEvents());
+        const promisePredictHqEvents: void = dispatch(fetchPredictHqEvents());
+        const promiseRunRegEvents: void = dispatch(fetchRunRegEvents());
+        const promiseSeatGeekEvents: void = dispatch(fetchSeatGeekEvents());
+        const promiseSkiRegEvents: void = dispatch(fetchSkiRegEvents());
+        const promiseTicketmasterEvents: void = dispatch(fetchTicketmasterEvents());
+        const promiseTriRegEvents: void = dispatch(fetchTriRegEvents());
+        const promiseUsersEvents: void = dispatch(fetchUsersEvents());
+
+        Promise.allSettled([
+          promiseBikeRegEvents,
+          promiseRunRegEvents,
+          promisePredictHqEvents,
+          promiseSeatGeekEvents,
+          promiseSkiRegEvents,
+          promiseTicketmasterEvents,
+          promiseTriRegEvents,
+          promiseUsersEvents,
+        ])
+          .then(() => {
+            analytics().logEvent("custom_log", {
+              description:
+                "--- Analytics: screens -> MapScreen -> loadEvents -> try -> then",
+            });
+          })
+          .catch((error: unknown) => {
+            if (error instanceof Error) {
+              analytics().logEvent("custom_log", {
+                description:
+                  "--- Analytics: screens -> MapScreen -> loadEvents -> try -> catch3, error: " +
+                  error,
+              });
+              crashlytics().recordError(error);
+            }
+          })
+          .finally(() => {
+            analytics().logEvent("custom_log", {
+              description:
+                "--- Analytics: screens -> MapScreen -> loadEvents -> try -> finally3 -> Promise.allSettled([...]) -> finally",
+            });
+          });
+      };
       try {
         expirationEventsDate = await AsyncStorage.getItem("EXPIRATION_DATE_ASYNC_STORAGE");
         expirationEventsDateParsed = new Date(JSON.parse(expirationEventsDate));
@@ -170,49 +217,27 @@ export default function MapScreen() {
       const expiryMs: number = expirationEventsDateParsed instanceof Date
         ? expirationEventsDateParsed.getTime()
         : Number.NaN;
-      // Unreadable cache or expiry used to throw and skip the fetch.
-      if (!Number.isFinite(expiryMs) || new Date().getTime() >= expiryMs || eventsParsed === null) {
-        const promiseBikeRegEvents: void = dispatch(fetchBikeRegEvents());
-        const promisePredictHqEvents: void = dispatch(fetchPredictHqEvents());
-        const promiseRunRegEvents: void = dispatch(fetchRunRegEvents());
-        const promiseSeatGeekEvents: void = dispatch(fetchSeatGeekEvents());
-        const promiseSkiRegEvents: void = dispatch(fetchSkiRegEvents());
-        const promiseTicketmasterEvents: void = dispatch(fetchTicketmasterEvents());
-        const promiseTriRegEvents: void = dispatch(fetchTriRegEvents());
-        const promiseUsersEvents: void = dispatch(fetchUsersEvents());
+      // A stale expiry can start the requests before the cache blob returns.
+      const refresh: boolean = !Number.isFinite(expiryMs) || new Date().getTime() >= expiryMs;
+      if (refresh) {
+        startFetches();
+      }
+      if (!eventsParsedPromise) {
+        eventsParsedPromise = readEventsCacheOnce();
+      }
 
-        Promise.allSettled([
-          promiseBikeRegEvents,
-          promiseRunRegEvents,
-          promisePredictHqEvents,
-          promiseSeatGeekEvents,
-          promiseSkiRegEvents,
-          promiseTicketmasterEvents,
-          promiseTriRegEvents,
-          promiseUsersEvents,
-        ])
-          .then(() => {
-            analytics().logEvent("custom_log", {
-              description:
-                "--- Analytics: screens -> MapScreen -> loadEvents -> try -> then",
-            });
-          })
-          .catch((error: unknown) => {
-            if (error instanceof Error) {
-              analytics().logEvent("custom_log", {
-                description:
-                  "--- Analytics: screens -> MapScreen -> loadEvents -> try -> catch3, error: " +
-                  error,
-              });
-              crashlytics().recordError(error);
-            }
-          })
-          .finally(() => {
-            analytics().logEvent("custom_log", {
-              description:
-                "--- Analytics: screens -> MapScreen -> loadEvents -> try -> finally3 -> Promise.allSettled([...]) -> finally",
-            });
-          });
+      const eventsParsed: Event[] | null = await eventsParsedPromise;
+      analytics().logEvent("custom_log", {
+        description: "--- Analytics: screens -> MapScreen -> loadEvents -> try, events count: " + (eventsParsed ? eventsParsed.length : 0),
+      });
+      // Unreadable cache or expiry used to throw and skip the fetch.
+      if (refresh || eventsParsed === null) {
+        if (!refresh) {
+          startFetches();
+        }
+        if (eventsParsed && eventsParsed.length > 0) {
+          dispatch(readItemFromStorage(eventsParsed));
+        }
         return;
       }
       analytics().logEvent("custom_log", {
@@ -476,7 +501,7 @@ export default function MapScreen() {
           }
           customMapStyle={CustomMapStyles.CUSTOM_MAP_STYLES}
           followsUserLocation={false}
-          googleRenderer="LEGACY"
+          googleRenderer="LATEST"
           userInterfaceStyle="light"
           initialRegion={initialRegionValue}
           onUserLocationChange={(event) => {
@@ -834,7 +859,7 @@ const styles = StyleSheet.create({
     top: 0,
   },
   map: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
   },
   mapContainer: {
     backgroundColor: "#ebe3cd",
