@@ -76,6 +76,6 @@
     "typescript": "~6.0.3"
   },
   "private": true,
-  "version": "0.10.5",
+  "version": "0.10.6",
   "name": "TamoTam"
 }
