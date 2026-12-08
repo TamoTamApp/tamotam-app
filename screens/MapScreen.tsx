@@ -6,6 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Colors from "../constants/Colors";
 import CustomMapStyles from "../constants/CustomMapStyles";
 import EventClusterMarker from "../components/EventClusterMarker";
+import EventMapMarker from "../components/EventMapMarker";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import MapView from "react-native-map-clustering";
 import React, {
@@ -32,15 +33,13 @@ import {
   ActivityIndicator,
   Alert,
   ColorSchemeName,
-  Image,
   Platform,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View as PlainView,
 } from "react-native";
 import { Button } from "react-native-paper";
-import { Callout, Marker, PROVIDER_GOOGLE } from "react-native-maps";
+import { PROVIDER_GOOGLE } from "react-native-maps";
 import {
   FALLBACK_REGION,
   canReadCurrentPosition,
@@ -529,150 +528,16 @@ export default function MapScreen() {
           style={styles.map}>
           {/* TODO: After outsourcing/refactoring fetching the data in store adjust the markers after API will stop returning 402. */}
           {
-            eventsOnMap.map((event: Event) => {
-              const markerImage = event.isUserEvent
-                ? require("../assets/images/icon-map-user-event.png")
-                : require("../assets/images/icon-map-tamotam-event.png");
-              return new Date().getTime() < new Date(event.date).getTime() ? (
-                <Marker
-                  coordinate={{
-                    latitude: Number.isFinite(Number(event.latitude))
-                      ? Number(event.latitude)
-                      : 32.2332,
-                    longitude: Number.isFinite(Number(event.longitude))
-                      ? Number(event.longitude)
-                      : 5.213,
-                  }}
-                  icon={markerImage}
-                  image={markerImage}
+            eventsOnMap.map((event: Event) => (
+              new Date().getTime() < new Date(event.date).getTime() ? (
+                <EventMapMarker
+                  colorScheme={colorScheme}
+                  event={event}
                   key={event.id}
-                  onCalloutPress={() => saveEventHandler(event)} // For Android.
-                  tracksViewChanges={false}>
-                  <Callout
-                    onPress={() => saveEventHandler(event)} // For iOS.
-                    // TODO: The new styling for iOS isn"t good.
-                    style={[
-                      styles.locationButtonCallout,
-                      {
-                        backgroundColor:
-                          colorScheme === "dark"
-                            ? Colors.dark.background
-                            : Colors.light.background,
-                        borderColor:
-                          colorScheme === "dark"
-                            ? Colors.dark.text
-                            : Colors.light.text,
-                        shadowColor:
-                          colorScheme === "dark"
-                            ? Colors.dark.text
-                            : Colors.light.text,
-                      },
-                    ]}
-                    tooltip
-                  >
-                    <StyledText style={styles.title}>
-                      {event.title ? event.title : "No information about title."}
-                    </StyledText>
-                    {
-                      Platform.OS === "android" ?
-                        (
-                          <Text style={styles.imageWrapperAndroid}>
-                            <Image
-                              resizeMode="cover"
-                              source={
-                                event.imageUrl &&
-                                  typeof event.imageUrl === "string"
-                                  ? { uri: event.imageUrl }
-                                  : require("../assets/images/no-image.jpeg")
-                              }
-                              style={styles.imageAndroid}
-                            />
-                          </Text>
-                        ) : (
-                          <Image
-                            source={
-                              event.imageUrl && typeof event.imageUrl === "string"
-                                ? { uri: event.imageUrl }
-                                : require("../assets/images/no-image.jpeg")
-                            }
-                            style={styles.imageIOS}
-                          />
-                        )
-                    }
-                    <StyledText style={styles.description}>
-                      {
-                        event.description
-                          ? event.description
-                          : "No information about description."
-                      }
-                    </StyledText>
-                    <StyledText style={styles.description}>
-                      🗓️{" "}
-                      {new Date(event.date) instanceof Date
-                        ? new Date(event.date).toLocaleDateString()
-                        : "No information"}
-                    </StyledText>
-                    <StyledText style={styles.description}>
-                      🕒{" "}
-                      {
-                        new Date(event.date) instanceof Date
-                          ? new Date(event.date).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                          : "No information"
-                      }
-                    </StyledText>
-                    {
-                      Platform.OS === "android" ? (
-                        <StyledText
-                          style={[
-                            styles.saveButtonAndroid,
-                            {
-                              backgroundColor:
-                                colorScheme === "dark"
-                                  ? Colors.dark.text
-                                  : Colors.light.text,
-                              color:
-                                colorScheme === "dark"
-                                  ? Colors.dark.background
-                                  : Colors.light.background,
-                            },
-                          ]}>
-                          <MaterialIcons
-                            color={
-                              colorScheme === "dark"
-                                ? Colors.dark.background
-                                : Colors.light.background
-                            }
-                            name="check-circle-outline"
-                            size={44}
-                          />{" "}
-                          SAVE
-                        </StyledText>
-                      ) : (
-                        <Button
-                          buttonColor={
-                            colorScheme === "dark"
-                              ? Colors.dark.text
-                              : Colors.light.text
-                          }
-                          icon="check-circle-outline"
-                          labelStyle={{ fontSize: 16 }}
-                          mode="contained"
-                          textColor={
-                            colorScheme === "dark"
-                              ? Colors.dark.background
-                              : Colors.light.background
-                          }>
-                          Save
-                        </Button>
-                      )
-                    }
-                  </Callout>
-                </Marker>
-              ) : null;
-            })
+                  onSave={saveEventHandler}
+                />
+              ) : null
+            ))
           }
         </MapView>
         {(isLoading || events.length < 1) ? (
@@ -817,37 +682,11 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
   },
-  description: {
-    fontSize: 14,
-    textAlign: "justify",
-  },
   filterIconContainer: {
     left: 20,
     position: "absolute",
     top: 20,
     zIndex: 999
-  },
-  imageAndroid: {
-    height: 200,
-    width: 330,
-  },
-  imageIOS: {
-    height: "50%",
-    width: "100%",
-  },
-  imageWrapperAndroid: {
-    height: 200,
-    flex: 1,
-    marginTop: -85,
-    width: 330,
-  },
-  locationButtonCallout: {
-    borderRadius: 10,
-    borderWidth: 1,
-    height: Platform.OS === "android" ? 400 : 340,
-    padding: 10,
-    shadowRadius: 15,
-    width: Platform.OS === "android" ? 350 : 290,
   },
   loadingOverlay: {
     alignItems: "center",
@@ -869,10 +708,6 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     paddingHorizontal: 50,
     paddingVertical: 20,
-  },
-  saveButtonAndroid: {
-    fontSize: 20,
-    textAlign: "center",
   },
   title: {
     fontSize: 20,
