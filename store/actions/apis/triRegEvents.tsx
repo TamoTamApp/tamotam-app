@@ -2,7 +2,7 @@
 import { analytics, crashlytics } from "../../../helpers/firebase";
 import axios, { AxiosResponse } from 'axios';
 
-import readItemFromStorage from '../../../common/readItemFromStorage';
+import { publishStoredEvents } from '../../../common/publishStoredEvents';
 import writeItemToStorage from '../../../common/writeItemToStorage';
 import { Event } from '../../../interfaces/event';
 
@@ -10,7 +10,8 @@ export const SET_EVENTS = 'SET_EVENTS';
 
 export const fetchTriRegEvents: () => (dispatch: any) => void = () => {
   return async (dispatch: any) => {
-    let eventsInStorage: Event[] | null | any = await readItemFromStorage();
+    const storedPromise: Promise<Event[]> = publishStoredEvents(dispatch);
+    const fetched: Event[] = [];
 
     await axios({
       method: 'GET',
@@ -31,7 +32,7 @@ export const fetchTriRegEvents: () => (dispatch: any) => void = () => {
             (arrayByDashSignDivider[1].slice(0, 2) * 3.6e6 +
               arrayByDashSignDivider[1].slice(-2) * 6e4);
 
-          eventsInStorage.push({
+          fetched.push({
             id: 'trireg' + response.data.MatchingEvents[EventId].EventId,
             date: new Date(dateInMilliseconds),
             description: response.data.MatchingEvents[EventId].PresentedBy,
@@ -42,10 +43,16 @@ export const fetchTriRegEvents: () => (dispatch: any) => void = () => {
             title: response.data.MatchingEvents[EventId].EventName,
           });
         }
+        if (fetched.length > 0) {
+          dispatch({
+            type: SET_EVENTS,
+            events: fetched,
+          });
+        }
         analytics().logEvent('custom_log', {
           description:
-            '--- Analytics: store -> actions -> triRegEvents -> fetchTriRegEvents -> try, eventsInStorage: ' +
-            eventsInStorage,
+            '--- Analytics: store -> actions -> triRegEvents -> fetchTriRegEvents -> try, fetched: ' +
+            fetched.length,
         });
       })
       .catch((error: unknown) => {
@@ -58,11 +65,9 @@ export const fetchTriRegEvents: () => (dispatch: any) => void = () => {
           crashlytics().recordError(error);
         }
       })
-      .finally(() => {
-        dispatch({
-          type: SET_EVENTS,
-          events: eventsInStorage,
-        });
+      .finally(async () => {
+        const eventsInStorage: Event[] = await storedPromise;
+        eventsInStorage.push(...fetched);
         writeItemToStorage(eventsInStorage);
         analytics().logEvent('custom_log', {
           description:

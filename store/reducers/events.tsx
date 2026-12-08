@@ -1,3 +1,4 @@
+import { appendUniqueEvents } from "../../common/appendUniqueEvents";
 import { Event } from "../../interfaces/event";
 import {
   ADD_EVENT,
@@ -61,7 +62,7 @@ export default (state = initialState, action: any) => {
     case SET_EVENTS:
       return {
         ...state,
-        events: [...state.events, ...action.events],
+        events: appendUniqueEvents(state.events, action.events),
       };
     case SET_SAVED_EVENTS:
       return {

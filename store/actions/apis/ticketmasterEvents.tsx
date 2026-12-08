@@ -3,6 +3,7 @@ import { analytics, crashlytics } from "../../../helpers/firebase";
 import axios, { AxiosResponse } from 'axios';
 
 import readItemFromStorage from '../../../common/readItemFromStorage';
+import { publishStoredEvents } from '../../../common/publishStoredEvents';
 import writeItemToStorage from '../../../common/writeItemToStorage';
 import {
   TICKETMASTER_API_KEY,
@@ -16,13 +17,8 @@ export const SET_EVENTS = 'SET_EVENTS';
 
 export const fetchTicketmasterEvents: () => (dispatch: any) => void = () => {
   return async (dispatch: any) => {
-    let eventsInStorage: Event[] | null | any = await readItemFromStorage();
-    if (Array.isArray(eventsInStorage) && eventsInStorage.length > 0) {
-      dispatch({
-        type: SET_EVENTS,
-        events: [...eventsInStorage],
-      });
-    }
+    const storedPromise: Promise<Event[]> = publishStoredEvents(dispatch);
+    const fetched: Event[] = [];
 
     const ticketmasterCountries: string[] = [
       'AT',
@@ -75,7 +71,7 @@ export const fetchTicketmasterEvents: () => (dispatch: any) => void = () => {
               });
             }
             if (pageEvents.length > 0) {
-              eventsInStorage.push(...pageEvents);
+              fetched.push(...pageEvents);
               dispatch({
                 type: SET_EVENTS,
                 events: pageEvents,
@@ -83,8 +79,8 @@ export const fetchTicketmasterEvents: () => (dispatch: any) => void = () => {
             }
             analytics().logEvent('custom_log', {
               description:
-                '--- Analytics: store -> actions -> ticketmasterEvents -> fetchTicketmasterEvents -> try, eventsInStorage: ' +
-                eventsInStorage,
+                '--- Analytics: store -> actions -> ticketmasterEvents -> fetchTicketmasterEvents -> try, pageEvents: ' +
+                pageEvents.length,
             });
           })
           .catch((error: unknown) => {
@@ -105,6 +101,8 @@ export const fetchTicketmasterEvents: () => (dispatch: any) => void = () => {
           });
       }
     }
+    const eventsInStorage: Event[] = await storedPromise;
+    eventsInStorage.push(...fetched);
     writeItemToStorage(eventsInStorage);
   };
 };
@@ -153,7 +151,7 @@ export const fetchTicketmasterEventsNear = (
     }
     nearbyRequests.add(areaKey);
 
-    const pageEvents: Event[] = [];
+    const fetched: Event[] = [];
     try {
       for (let page = 0; page < 2; page += 1) {
         const response: AxiosResponse<any, any> = await axios({
@@ -173,11 +171,19 @@ export const fetchTicketmasterEventsNear = (
         if (!Array.isArray(rawEvents) || rawEvents.length === 0) {
           break;
         }
+        const pageEvents: Event[] = [];
         for (const raw of rawEvents) {
           const event = eventFromTicketmaster(raw);
           if (event) {
             pageEvents.push(event);
           }
+        }
+        if (pageEvents.length > 0) {
+          fetched.push(...pageEvents);
+          dispatch({
+            type: SET_EVENTS,
+            events: pageEvents,
+          });
         }
       }
     } catch (error: unknown) {
@@ -188,20 +194,15 @@ export const fetchTicketmasterEventsNear = (
       return;
     }
 
-    if (pageEvents.length === 0) {
+    if (fetched.length === 0) {
       return;
     }
-
-    dispatch({
-      type: SET_EVENTS,
-      events: pageEvents,
-    });
 
     const stored = await readItemFromStorage();
     const existing: Event[] = Array.isArray(stored) ? stored : [];
     const seen = new Set(existing.map((event: Event) => event.id));
     const merged = existing.concat(
-      pageEvents.filter((event: Event) => !seen.has(event.id)),
+      fetched.filter((event: Event) => !seen.has(event.id)),
     );
     writeItemToStorage(merged);
   };

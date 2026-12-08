@@ -1,7 +1,7 @@
 
 
 import { analytics, crashlytics, firestore, storage } from "../../../helpers/firebase";
-import readItemFromStorage from '../../../common/readItemFromStorage';
+import { readEventsCacheOnce } from '../../../common/eventsCache';
 
 import writeItemToStorage from '../../../common/writeItemToStorage';
 import { Event } from '../../../interfaces/event';
@@ -14,7 +14,15 @@ export const SET_EVENTS = 'SET_EVENTS';
 
 export const fetchUsersEvents: () => (dispatch: any) => void = () => {
   return async (dispatch: any) => {
-    let eventsInStorage: Event[] | null | any = await readItemFromStorage();
+    let eventsInStorage: Event[] | null | any = await readEventsCacheOnce();
+    if (!Array.isArray(eventsInStorage)) {
+      eventsInStorage = [];
+    }
+    const storedIds = new Set(
+      Array.isArray(eventsInStorage)
+        ? eventsInStorage.map((event: Event) => event.id)
+        : [],
+    );
     let imageUrlPath: string = "";
 
     await firestore()
@@ -58,8 +66,8 @@ export const fetchUsersEvents: () => (dispatch: any) => void = () => {
         });
         analytics().logEvent('custom_log', {
           description:
-            '--- Analytics: store -> actions -> usersEvents -> fetchUsersEvents -> then, eventsInStorage: ' +
-            eventsInStorage,
+            '--- Analytics: store -> actions -> usersEvents -> fetchUsersEvents -> then, events: ' +
+            (Array.isArray(eventsInStorage) ? eventsInStorage.length : 0),
         });
       })
       .catch((error: unknown) => {
@@ -75,10 +83,15 @@ export const fetchUsersEvents: () => (dispatch: any) => void = () => {
       .finally(() => {
         // TODO: Temporary solution with the "setTimeout", make it properly with async actions (redux-thunk).
         setTimeout(() => {
-          dispatch({
-            type: SET_EVENTS,
-            events: eventsInStorage,
-          });
+          const fresh: Event[] = Array.isArray(eventsInStorage)
+            ? eventsInStorage.filter((event: Event) => !storedIds.has(event.id))
+            : [];
+          if (fresh.length > 0) {
+            dispatch({
+              type: SET_EVENTS,
+              events: fresh,
+            });
+          }
           writeItemToStorage(eventsInStorage);
         }, 1000);
         analytics().logEvent('custom_log', {
