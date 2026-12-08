@@ -501,7 +501,7 @@ export default function MapScreen() {
           }
           customMapStyle={CustomMapStyles.CUSTOM_MAP_STYLES}
           followsUserLocation={false}
-          googleRenderer="LATEST"
+          googleRenderer="LEGACY"
           userInterfaceStyle="light"
           initialRegion={initialRegionValue}
           onUserLocationChange={(event) => {
@@ -859,7 +859,7 @@ const styles = StyleSheet.create({
     top: 0,
   },
   map: {
-    ...StyleSheet.absoluteFillObject,
+    flex: 1,
   },
   mapContainer: {
     backgroundColor: "#ebe3cd",
