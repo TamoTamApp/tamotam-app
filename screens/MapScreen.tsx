@@ -530,8 +530,18 @@ export default function MapScreen() {
           {
             eventsOnMap.map((event: Event) => (
               new Date().getTime() < new Date(event.date).getTime() ? (
+                // coordinate has to sit on this element. The cluster index
+                // only reads the direct child's props, not the Marker inside.
                 <EventMapMarker
                   colorScheme={colorScheme}
+                  coordinate={{
+                    latitude: Number.isFinite(Number(event.latitude))
+                      ? Number(event.latitude)
+                      : 32.2332,
+                    longitude: Number.isFinite(Number(event.longitude))
+                      ? Number(event.longitude)
+                      : 5.213,
+                  }}
                   event={event}
                   key={event.id}
                   onSave={saveEventHandler}

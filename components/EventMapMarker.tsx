@@ -17,8 +17,14 @@ import { Event } from "../interfaces/event";
 
 const PLACEHOLDER: ImageSourcePropType = require("../assets/images/no-image.jpeg");
 
+type Coordinate = {
+  latitude: number;
+  longitude: number;
+};
+
 type Props = {
   colorScheme: ColorSchemeName;
+  coordinate: Coordinate;
   event: Event;
   onSave: (event: Event) => void;
 };
@@ -43,7 +49,7 @@ function photoSource(imageUrl: string, failed: boolean): ImageSourcePropType {
  * so both platforms kept a blank image. Tracking stays on until the photo
  * has painted, then stops.
  */
-export default function EventMapMarker({ colorScheme, event, onSave }: Props) {
+export default function EventMapMarker({ colorScheme, coordinate, event, onSave }: Props) {
   const markerRef = useRef<any>(null);
   const [failed, setFailed] = useState<boolean>(false);
   const [tracksInfoWindowChanges, setTracksInfoWindowChanges] = useState<boolean>(true);
@@ -61,11 +67,11 @@ export default function EventMapMarker({ colorScheme, event, onSave }: Props) {
   return (
     <Marker
       coordinate={{
-        latitude: Number.isFinite(Number(event.latitude))
-          ? Number(event.latitude)
+        latitude: Number.isFinite(Number(coordinate.latitude))
+          ? Number(coordinate.latitude)
           : 32.2332,
-        longitude: Number.isFinite(Number(event.longitude))
-          ? Number(event.longitude)
+        longitude: Number.isFinite(Number(coordinate.longitude))
+          ? Number(coordinate.longitude)
           : 5.213,
       }}
       icon={markerImage}
