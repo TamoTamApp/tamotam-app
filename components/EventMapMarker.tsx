@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ColorSchemeName,
   Image,
@@ -53,15 +53,39 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
   const markerRef = useRef<any>(null);
   const [failed, setFailed] = useState<boolean>(false);
   const [tracksInfoWindowChanges, setTracksInfoWindowChanges] = useState<boolean>(true);
+  // iOS snapshots a custom marker. With tracking left on and no sized child,
+  // the pin bitmap collapses to a vertical line. Track only until that child
+  // has a real frame, then stop.
+  const [tracksPin, setTracksPin] = useState<boolean>(Platform.OS === "ios");
+  const hidePinTracking = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pinReady = useRef<{ layout: boolean; loaded: boolean }>({ layout: false, loaded: false });
   const markerImage = event.isUserEvent
     ? require("../assets/images/icon-map-user-event.png")
     : require("../assets/images/icon-map-tamotam-event.png");
   const textColor = colorScheme === "dark" ? Colors.dark.text : Colors.light.text;
   const backgroundColor = colorScheme === "dark" ? Colors.dark.background : Colors.light.background;
 
+  useEffect(() => {
+    return () => {
+      if (hidePinTracking.current) {
+        clearTimeout(hidePinTracking.current);
+      }
+    };
+  }, []);
+
   const onPhotoReady = () => {
     markerRef.current?.redraw?.();
     setTimeout(() => setTracksInfoWindowChanges(false), 200);
+  };
+
+  const stopPinTracking = () => {
+    if (!pinReady.current.layout || !pinReady.current.loaded) {
+      return;
+    }
+    if (hidePinTracking.current) {
+      clearTimeout(hidePinTracking.current);
+    }
+    hidePinTracking.current = setTimeout(() => setTracksPin(false), 300);
   };
 
   return (
@@ -74,13 +98,31 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
           ? Number(coordinate.longitude)
           : 5.213,
       }}
-      icon={markerImage}
-      image={markerImage}
       onCalloutPress={() => onSave(event)}
       ref={markerRef}
       tracksInfoWindowChanges={tracksInfoWindowChanges}
-      tracksViewChanges={Platform.OS === "ios"}
+      tracksViewChanges={Platform.OS === "ios" ? tracksPin : false}
+      {...(Platform.OS === "android" ? { icon: markerImage, image: markerImage } : {})}
     >
+      {Platform.OS === "ios" ? (
+        <View
+          onLayout={() => {
+            pinReady.current.layout = true;
+            stopPinTracking();
+          }}
+          style={styles.pin}
+        >
+          <Image
+            onLoad={() => {
+              pinReady.current.loaded = true;
+              stopPinTracking();
+            }}
+            resizeMode="contain"
+            source={markerImage}
+            style={styles.pinImage}
+          />
+        </View>
+      ) : null}
       <Callout
         onPress={() => onSave(event)}
         style={[
@@ -177,6 +219,16 @@ const styles = StyleSheet.create({
     padding: 10,
     shadowRadius: 15,
     width: Platform.OS === "android" ? 350 : 290,
+  },
+  pin: {
+    alignItems: "center",
+    height: 48,
+    justifyContent: "center",
+    width: 48,
+  },
+  pinImage: {
+    height: 48,
+    width: 48,
   },
   saveButtonAndroid: {
     fontSize: 20,
