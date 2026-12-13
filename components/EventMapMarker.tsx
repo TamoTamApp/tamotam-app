@@ -23,6 +23,11 @@ type Coordinate = {
 };
 
 type Props = {
+  /**
+   * Read by react-native-map-clustering on this element. false keeps a
+   * user-created event as its own pin instead of folding it into a bubble.
+   */
+  cluster?: boolean;
   colorScheme: ColorSchemeName;
   coordinate: Coordinate;
   event: Event;
@@ -55,10 +60,10 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
   const [tracksInfoWindowChanges, setTracksInfoWindowChanges] = useState<boolean>(true);
   // iOS snapshots a custom marker. With tracking left on and no sized child,
   // the pin bitmap collapses to a vertical line. Track only until that child
-  // has a real frame, then stop.
+  // has a real frame, then stop. Leaving it on also bakes the open callout
+  // into the pin, so photo tiles sit on the map under the card.
   const [tracksPin, setTracksPin] = useState<boolean>(Platform.OS === "ios");
   const hidePinTracking = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pinReady = useRef<{ layout: boolean; loaded: boolean }>({ layout: false, loaded: false });
   const markerImage = event.isUserEvent
     ? require("../assets/images/icon-map-user-event.png")
     : require("../assets/images/icon-map-tamotam-event.png");
@@ -66,7 +71,12 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
   const backgroundColor = colorScheme === "dark" ? Colors.dark.background : Colors.light.background;
 
   useEffect(() => {
+    const fallback: ReturnType<typeof setTimeout> | null =
+      Platform.OS === "ios" ? setTimeout(() => setTracksPin(false), 800) : null;
     return () => {
+      if (fallback) {
+        clearTimeout(fallback);
+      }
       if (hidePinTracking.current) {
         clearTimeout(hidePinTracking.current);
       }
@@ -79,9 +89,6 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
   };
 
   const stopPinTracking = () => {
-    if (!pinReady.current.layout || !pinReady.current.loaded) {
-      return;
-    }
     if (hidePinTracking.current) {
       clearTimeout(hidePinTracking.current);
     }
@@ -102,40 +109,30 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
       ref={markerRef}
       tracksInfoWindowChanges={tracksInfoWindowChanges}
       tracksViewChanges={Platform.OS === "ios" ? tracksPin : false}
+      zIndex={event.isUserEvent ? 999 : 1}
       {...(Platform.OS === "android" ? { icon: markerImage, image: markerImage } : {})}
     >
       {Platform.OS === "ios" ? (
-        <View
-          onLayout={() => {
-            pinReady.current.layout = true;
-            stopPinTracking();
-          }}
-          style={styles.pin}
-        >
+        <View onLayout={stopPinTracking} style={styles.pin}>
           <Image
-            onLoad={() => {
-              pinReady.current.loaded = true;
-              stopPinTracking();
-            }}
+            onLoad={stopPinTracking}
             resizeMode="contain"
             source={markerImage}
             style={styles.pinImage}
           />
         </View>
       ) : null}
-      <Callout
-        onPress={() => onSave(event)}
-        style={[
-          styles.locationButtonCallout,
-          {
-            backgroundColor,
-            borderColor: textColor,
-            shadowColor: textColor,
-          },
-        ]}
-        tooltip
-      >
-        <StyledText style={styles.title}>
+      <Callout onPress={() => onSave(event)} tooltip>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor,
+              borderColor: textColor,
+            },
+          ]}
+        >
+        <StyledText numberOfLines={2} style={styles.title}>
           {event.title ? event.title : "No information about title."}
         </StyledText>
         <View style={styles.imageFrame}>
@@ -150,7 +147,7 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
             style={styles.eventImage}
           />
         </View>
-        <StyledText style={styles.description}>
+        <StyledText numberOfLines={3} style={styles.description}>
           {event.description ? event.description : "No information about description."}
         </StyledText>
         <StyledText style={styles.description}>
@@ -191,34 +188,36 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
             Save
           </Button>
         )}
+        </View>
       </Callout>
     </Marker>
   );
 }
 
+const cardWidth: number = Platform.OS === "android" ? 320 : 280;
+const photoWidth: number = cardWidth - 26;
+
 const styles = StyleSheet.create({
+  card: {
+    borderRadius: 10,
+    borderWidth: 1,
+    overflow: "hidden",
+    padding: 12,
+    width: cardWidth,
+  },
   description: {
     fontSize: 14,
     textAlign: "justify",
   },
   eventImage: {
     height: 140,
-    width: Platform.OS === "android" ? 310 : 250,
+    width: photoWidth,
   },
   imageFrame: {
-    alignItems: "center",
     height: 140,
-    justifyContent: "center",
     marginVertical: 8,
     overflow: "hidden",
-  },
-  locationButtonCallout: {
-    borderRadius: 10,
-    borderWidth: 1,
-    height: Platform.OS === "android" ? 400 : 340,
-    padding: 10,
-    shadowRadius: 15,
-    width: Platform.OS === "android" ? 350 : 290,
+    width: photoWidth,
   },
   pin: {
     alignItems: "center",

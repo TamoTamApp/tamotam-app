@@ -525,6 +525,7 @@ export default function MapScreen() {
             />
           )}
           showsUserLocation={true}
+          spiderLineColor={Platform.OS === "ios" ? "transparent" : "#FF0000"}
           style={styles.map}>
           {/* TODO: After outsourcing/refactoring fetching the data in store adjust the markers after API will stop returning 402. */}
           {
@@ -533,6 +534,7 @@ export default function MapScreen() {
                 // coordinate has to sit on this element. The cluster index
                 // only reads the direct child's props, not the Marker inside.
                 <EventMapMarker
+                  cluster={event.isUserEvent ? false : undefined}
                   colorScheme={colorScheme}
                   coordinate={{
                     latitude: Number.isFinite(Number(event.latitude))
