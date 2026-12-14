@@ -55,7 +55,6 @@ function photoSource(imageUrl: string, failed: boolean): ImageSourcePropType {
  * has painted, then stops.
  */
 export default function EventMapMarker({ colorScheme, coordinate, event, onSave }: Props) {
-  const markerRef = useRef<any>(null);
   const [failed, setFailed] = useState<boolean>(false);
   const [tracksInfoWindowChanges, setTracksInfoWindowChanges] = useState<boolean>(true);
   // iOS snapshots a custom marker. With tracking left on and no sized child,
@@ -84,7 +83,8 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
   }, []);
 
   const onPhotoReady = () => {
-    markerRef.current?.redraw?.();
+    // redraw() nil's the iOS marker view. Doing that while the card is opening
+    // crashes Google Maps. Tracking the info window is enough for the photo.
     setTimeout(() => setTracksInfoWindowChanges(false), 200);
   };
 
@@ -106,7 +106,6 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
           : 5.213,
       }}
       onCalloutPress={() => onSave(event)}
-      ref={markerRef}
       tracksInfoWindowChanges={tracksInfoWindowChanges}
       tracksViewChanges={Platform.OS === "ios" ? tracksPin : false}
       zIndex={event.isUserEvent ? 999 : 1}
@@ -122,7 +121,7 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
           />
         </View>
       ) : null}
-      <Callout onPress={() => onSave(event)} tooltip>
+      <Callout onPress={() => onSave(event)} style={styles.callout} tooltip>
         <View
           style={[
             styles.card,
@@ -198,6 +197,10 @@ const cardWidth: number = Platform.OS === "android" ? 320 : 280;
 const photoWidth: number = cardWidth - 26;
 
 const styles = StyleSheet.create({
+  callout: {
+    height: Platform.OS === "android" ? 480 : 440,
+    width: cardWidth,
+  },
   card: {
     borderRadius: 10,
     borderWidth: 1,
