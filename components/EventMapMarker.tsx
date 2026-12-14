@@ -7,7 +7,6 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { Button } from "react-native-paper";
 import { Callout, Marker } from "react-native-maps";
 import { MaterialIcons } from "@expo/vector-icons";
 
@@ -108,7 +107,6 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
       onCalloutPress={() => onSave(event)}
       tracksInfoWindowChanges={tracksInfoWindowChanges}
       tracksViewChanges={Platform.OS === "ios" ? tracksPin : false}
-      zIndex={event.isUserEvent ? 999 : 1}
       {...(Platform.OS === "android" ? { icon: markerImage, image: markerImage } : {})}
     >
       {Platform.OS === "ios" ? (
@@ -121,16 +119,17 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
           />
         </View>
       ) : null}
-      <Callout onPress={() => onSave(event)} style={styles.callout} tooltip>
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor,
-              borderColor: textColor,
-            },
-          ]}
-        >
+      <Callout
+        onPress={() => onSave(event)}
+        style={[
+          styles.callout,
+          {
+            backgroundColor,
+            borderColor: textColor,
+          },
+        ]}
+        tooltip
+      >
         <StyledText numberOfLines={2} style={styles.title}>
           {event.title ? event.title : "No information about title."}
         </StyledText>
@@ -164,29 +163,11 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
               })
             : "No information"}
         </StyledText>
-        {Platform.OS === "android" ? (
-          <StyledText
-            style={[
-              styles.saveButtonAndroid,
-              {
-                backgroundColor: textColor,
-                color: backgroundColor,
-              },
-            ]}
-          >
-            <MaterialIcons color={backgroundColor} name="check-circle-outline" size={44} /> SAVE
-          </StyledText>
-        ) : (
-          <Button
-            buttonColor={textColor}
-            icon="check-circle-outline"
-            labelStyle={{ fontSize: 16 }}
-            mode="contained"
-            textColor={backgroundColor}
-          >
-            Save
-          </Button>
-        )}
+        {/* A real button inside the Google Maps card installs its own touch
+            handler and crashes the app. The card press saves instead. */}
+        <View style={[styles.saveRow, { backgroundColor: textColor }]}>
+          <MaterialIcons color={backgroundColor} name="check-circle-outline" size={22} />
+          <StyledText style={[styles.saveLabel, { color: backgroundColor }]}>Save</StyledText>
         </View>
       </Callout>
     </Marker>
@@ -198,13 +179,9 @@ const photoWidth: number = cardWidth - 26;
 
 const styles = StyleSheet.create({
   callout: {
-    height: Platform.OS === "android" ? 480 : 440,
-    width: cardWidth,
-  },
-  card: {
     borderRadius: 10,
     borderWidth: 1,
-    overflow: "hidden",
+    height: Platform.OS === "android" ? 480 : 440,
     padding: 12,
     width: cardWidth,
   },
@@ -232,9 +209,18 @@ const styles = StyleSheet.create({
     height: 48,
     width: 48,
   },
-  saveButtonAndroid: {
-    fontSize: 20,
-    textAlign: "center",
+  saveLabel: {
+    fontSize: 16,
+    fontWeight: "bold",
+    marginLeft: 6,
+  },
+  saveRow: {
+    alignItems: "center",
+    borderRadius: 8,
+    flexDirection: "row",
+    justifyContent: "center",
+    marginTop: 8,
+    paddingVertical: 8,
   },
   title: {
     fontSize: 20,
