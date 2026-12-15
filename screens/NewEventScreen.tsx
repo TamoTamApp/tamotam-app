@@ -27,11 +27,13 @@ import {
   Alert,
   ColorSchemeName,
   Dimensions,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   TextInput,
+  View as PlainView,
 } from "react-native";
 import { Button, HelperText } from "react-native-paper";
 import {
@@ -51,20 +53,33 @@ import { FIRESTORE_COLLECTION } from "@env";
 const USER_EVENT_PIN = require("../assets/images/icon-map-user-event.png");
 
 /**
- * Mounted only after a tap, at that coordinate. A custom child view is what
- * crashes when an event icon is tapped, so this pin is a static image.
+ * Mounted only after a tap, at that coordinate. iOS does not paint the image
+ * prop, so the pin is a sized child there. It has no callout.
  */
 function PickedLocationPin({ coordinate }: { coordinate: Coordinate }) {
+  const [tracksViewChanges, setTracksViewChanges] = useState<boolean>(Platform.OS === "ios");
+
   return (
     <Marker
       coordinate={coordinate}
-      icon={USER_EVENT_PIN}
-      image={USER_EVENT_PIN}
-      title="Picked Location"
-      tracksViewChanges={false}
-    />
+      tracksViewChanges={tracksViewChanges}
+      {...(Platform.OS === "android" ? { icon: USER_EVENT_PIN, image: USER_EVENT_PIN } : {})}
+    >
+      {Platform.OS === "ios" ? (
+        <PlainView
+          onLayout={() => {
+            setTimeout(() => setTracksViewChanges(false), 300);
+          }}
+          style={pickedPinStyle}
+        >
+          <Image resizeMode="contain" source={USER_EVENT_PIN} style={pickedPinStyle} />
+        </PlainView>
+      ) : null}
+    </Marker>
   );
 }
+
+const pickedPinStyle = { height: 48, width: 48 };
 
 export default function NewEventScreen({ navigation, route }: any) {
   const colorScheme: ColorSchemeName = useColorScheme();

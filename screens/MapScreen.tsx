@@ -6,7 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Colors from "../constants/Colors";
 import CustomMapStyles from "../constants/CustomMapStyles";
 import EventClusterMarker from "../components/EventClusterMarker";
-import EventMapMarker from "../components/EventMapMarker";
+import EventMapMarker, { EventDetailsCard } from "../components/EventMapMarker";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import MapView from "react-native-map-clustering";
 import React, {
@@ -72,6 +72,8 @@ export default function MapScreen() {
   const [isFiltering, setIsFiltering] = useState<boolean>(false);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [openedEvent, setOpenedEvent] = useState<Event | null>(null);
+  const markerOpenedCard = useRef<boolean>(false);
   const [isStartDateSelected, setIsStartDateSelected] = useState<boolean>(false);
   const [selectedDatepicker, setSelectedDatepicker] = useState<string>("");
   const [selectedEndDate, setSelectedEndDate] = useState<any | Date>(new Date());
@@ -511,6 +513,13 @@ export default function MapScreen() {
             }
             moveMapToCoordinates(coordinate.latitude, coordinate.longitude);
           }}
+          onPress={() => {
+            if (markerOpenedCard.current) {
+              markerOpenedCard.current = false;
+              return;
+            }
+            setOpenedEvent(null);
+          }}
           provider={PROVIDER_GOOGLE}
           ref={mapRef}
           renderCluster={(cluster) => (
@@ -535,7 +544,6 @@ export default function MapScreen() {
                 // only reads the direct child's props, not the Marker inside.
                 <EventMapMarker
                   cluster={event.isUserEvent ? false : undefined}
-                  colorScheme={colorScheme}
                   coordinate={{
                     latitude: Number.isFinite(Number(event.latitude))
                       ? Number(event.latitude)
@@ -546,7 +554,10 @@ export default function MapScreen() {
                   }}
                   event={event}
                   key={event.id}
-                  onSave={saveEventHandler}
+                  onOpen={(event: Event) => {
+                    markerOpenedCard.current = true;
+                    setOpenedEvent(event);
+                  }}
                 />
               ) : null
             ))
@@ -559,6 +570,14 @@ export default function MapScreen() {
               size="large"
             />
           </PlainView>
+        ) : null}
+        {openedEvent ? (
+          <EventDetailsCard
+            colorScheme={colorScheme}
+            event={openedEvent}
+            onClose={() => setOpenedEvent(null)}
+            onSave={saveEventHandler}
+          />
         ) : null}
       </PlainView>
 
