@@ -27,11 +27,13 @@ import {
   Alert,
   ColorSchemeName,
   Dimensions,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   TextInput,
+  View as PlainView,
 } from "react-native";
 import { Button, HelperText } from "react-native-paper";
 import {
@@ -47,6 +49,37 @@ import { Region } from "../interfaces/region";
 import { View } from "../components/Themed";
 // @ts-ignore
 import { FIRESTORE_COLLECTION } from "@env";
+
+const USER_EVENT_PIN = require("../assets/images/icon-map-user-event.png");
+
+/**
+ * Mounted only after a tap, at that coordinate. iOS does not paint the image
+ * prop, so the pin is a sized child there. It has no callout.
+ */
+function PickedLocationPin({ coordinate }: { coordinate: Coordinate }) {
+  const [tracksViewChanges, setTracksViewChanges] = useState<boolean>(Platform.OS === "ios");
+
+  return (
+    <Marker
+      coordinate={coordinate}
+      tracksViewChanges={tracksViewChanges}
+      {...(Platform.OS === "android" ? { icon: USER_EVENT_PIN, image: USER_EVENT_PIN } : {})}
+    >
+      {Platform.OS === "ios" ? (
+        <PlainView
+          onLayout={() => {
+            setTimeout(() => setTracksViewChanges(false), 300);
+          }}
+          style={pickedPinStyle}
+        >
+          <Image resizeMode="contain" source={USER_EVENT_PIN} style={pickedPinStyle} />
+        </PlainView>
+      ) : null}
+    </Marker>
+  );
+}
+
+const pickedPinStyle = { height: 48, width: 48 };
 
 export default function NewEventScreen({ navigation, route }: any) {
   const colorScheme: ColorSchemeName = useColorScheme();
@@ -70,7 +103,6 @@ export default function NewEventScreen({ navigation, route }: any) {
   const [showDatepicker, setShowDatepicker] = useState<boolean>(false);
   const [titleError, setTitleError] = useState<string>("");
   const [titleValue, setTitleValue] = useState<string>("");
-  let markerCoordinates: Coordinate = { latitude: 0, longitude: 0 };
 
   useEffect(() => {
     if (error.message !== "") {
@@ -172,12 +204,8 @@ export default function NewEventScreen({ navigation, route }: any) {
     );
   }
 
-  if (selectedLocation) {
-    markerCoordinates = {
-      latitude: selectedLocation.latitude,
-      longitude: selectedLocation.longitude,
-    };
-  }
+  const locationChosen: boolean =
+    selectedLocation.latitude !== 0 || selectedLocation.longitude !== 0;
 
   const onDescriptionChange: (text: SetStateAction<string>) => void = (
     text: SetStateAction<string>
@@ -372,14 +400,14 @@ export default function NewEventScreen({ navigation, route }: any) {
         showsUserLocation={true}
         style={styles.map}
       >
-        {markerCoordinates && (
-          <Marker
-            coordinate={markerCoordinates}
-            icon={require("../assets/images/icon-map-user-event.png")}
-            tracksViewChanges={false}
-            title="Picked Location"
-          ></Marker>
-        )}
+        {locationChosen ? (
+          <PickedLocationPin
+            coordinate={{
+              latitude: selectedLocation.latitude,
+              longitude: selectedLocation.longitude,
+            }}
+          />
+        ) : null}
       </MapView>
     </View>
   );

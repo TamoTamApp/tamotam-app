@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { Marker } from "react-native-maps";
 
 type ClusterGeometry = {
@@ -94,9 +94,13 @@ export default function EventClusterMarker({
         longitude,
         latitude,
       }}
-      onPress={onPress}
+      onPress={(event) => {
+        // iOS delivers the tap to the map as well, which cancels the spider.
+        (event as { stopPropagation?: () => void })?.stopPropagation?.();
+        onPress();
+      }}
       style={{ zIndex: points + 1 }}
-      tracksViewChanges={tracksViewChanges}
+      tracksViewChanges={Platform.OS === "ios" || tracksViewChanges}
     >
       <View onLayout={onBubbleLayout} style={[styles.container, { width, height }]}>
         <View

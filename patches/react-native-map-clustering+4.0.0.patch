@@ -1,0 +1,73 @@
+diff --git a/node_modules/react-native-map-clustering/lib/ClusteredMapView.js b/node_modules/react-native-map-clustering/lib/ClusteredMapView.js
+--- a/node_modules/react-native-map-clustering/lib/ClusteredMapView.js
++++ b/node_modules/react-native-map-clustering/lib/ClusteredMapView.js
+@@ -59,6 +59,9 @@
+ 
+     const [isSpiderfier, updateSpiderfier] = useState(false);
+     const [clusterChildren, updateClusterChildren] = useState(null);
++    // The press handler sets this before fitToCoordinates returns. The region
++    // callback otherwise still sees the previous render, so iOS never spiders.
++    const clusterChildrenRef = useRef(null);
+     const mapRef = useRef();
+ 
+     const propsChildren = useMemo(
+@@ -139,7 +142,7 @@
+         if (animationEnabled && Platform.OS === "ios") {
+           LayoutAnimation.configureNext(layoutAnimationConf);
+         }
+-        if (zoom >= 18 && markers.length > 0 && clusterChildren) {
++        if (zoom >= 18 && markers.length > 0 && clusterChildrenRef.current) {
+           if (spiralEnabled) updateSpiderfier(true);
+         } else {
+           if (spiralEnabled) updateSpiderfier(false);
+@@ -156,6 +159,7 @@
+ 
+     const _onClusterPress = (cluster) => () => {
+       const children = superCluster.getLeaves(cluster.id, Infinity);
++      clusterChildrenRef.current = children;
+       updateClusterChildren(children);
+ 
+       if (preserveClusterPressBehavior) {
+@@ -171,6 +175,42 @@
+       mapRef.current.fitToCoordinates(coordinates, { edgePadding });
+ 
+       onClusterPress(cluster, children);
++
++      // Google Maps on iOS often does not emit onRegionChangeComplete after
++      // fitToCoordinates, so the zoom check that reveals the spider pin never
++      // runs. Read the camera once it has settled and run that check here.
++      if (Platform.OS === "ios" && mapRef.current?.getMapBoundaries) {
++        setTimeout(() => {
++          const map = mapRef.current;
++          if (!map?.getMapBoundaries) {
++            return;
++          }
++          Promise.resolve(map.getMapBoundaries())
++            .then((bounds) => {
++              if (!bounds?.northEast || !bounds?.southWest) {
++                return;
++              }
++              const region = {
++                latitude:
++                  (bounds.northEast.latitude + bounds.southWest.latitude) / 2,
++                longitude:
++                  (bounds.northEast.longitude + bounds.southWest.longitude) / 2,
++                latitudeDelta: Math.abs(
++                  bounds.northEast.latitude - bounds.southWest.latitude
++                ),
++                longitudeDelta: Math.abs(
++                  bounds.northEast.longitude - bounds.southWest.longitude
++                ),
++              };
++              const zoom = returnMapZoom(region, calculateBBox(region), minZoom);
++              // A zoomed-out reading must not clear pins that already appeared.
++              if (zoom >= 18) {
++                _onRegionChangeComplete(region, null);
++              }
++            })
++            .catch(() => {});
++        }, 600);
++      }
+     };
+ 
+     return (
