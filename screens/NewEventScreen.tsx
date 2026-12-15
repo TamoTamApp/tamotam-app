@@ -27,13 +27,11 @@ import {
   Alert,
   ColorSchemeName,
   Dimensions,
-  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   TextInput,
-  View as PlainView,
 } from "react-native";
 import { Button, HelperText } from "react-native-paper";
 import {
@@ -53,35 +51,20 @@ import { FIRESTORE_COLLECTION } from "@env";
 const USER_EVENT_PIN = require("../assets/images/icon-map-user-event.png");
 
 /**
- * The add-event map used to drop this pin on tap. iOS never painted it: the
- * marker was created at 0,0 with tracking already off, so moving it onto the
- * map left an empty bitmap.
+ * Mounted only after a tap, at that coordinate. A custom child view is what
+ * crashes when an event icon is tapped, so this pin is a static image.
  */
 function PickedLocationPin({ coordinate }: { coordinate: Coordinate }) {
-  const [tracksViewChanges, setTracksViewChanges] = useState<boolean>(Platform.OS === "ios");
-
   return (
     <Marker
       coordinate={coordinate}
+      icon={USER_EVENT_PIN}
+      image={USER_EVENT_PIN}
       title="Picked Location"
-      tracksViewChanges={tracksViewChanges}
-      {...(Platform.OS === "android" ? { icon: USER_EVENT_PIN, image: USER_EVENT_PIN } : {})}
-    >
-      {Platform.OS === "ios" ? (
-        <PlainView
-          onLayout={() => {
-            setTimeout(() => setTracksViewChanges(false), 300);
-          }}
-          style={pickedPinStyle}
-        >
-          <Image resizeMode="contain" source={USER_EVENT_PIN} style={pickedPinStyle} />
-        </PlainView>
-      ) : null}
-    </Marker>
+      tracksViewChanges={false}
+    />
   );
 }
-
-const pickedPinStyle = { height: 48, width: 48 };
 
 export default function NewEventScreen({ navigation, route }: any) {
   const colorScheme: ColorSchemeName = useColorScheme();

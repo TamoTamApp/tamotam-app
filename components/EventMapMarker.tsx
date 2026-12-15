@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   ColorSchemeName,
   Image,
@@ -56,42 +56,14 @@ function photoSource(imageUrl: string, failed: boolean): ImageSourcePropType {
 export default function EventMapMarker({ colorScheme, coordinate, event, onSave }: Props) {
   const [failed, setFailed] = useState<boolean>(false);
   const [tracksInfoWindowChanges, setTracksInfoWindowChanges] = useState<boolean>(true);
-  // iOS snapshots a custom marker. With tracking left on and no sized child,
-  // the pin bitmap collapses to a vertical line. Track only until that child
-  // has a real frame, then stop. Leaving it on also bakes the open callout
-  // into the pin, so photo tiles sit on the map under the card.
-  const [tracksPin, setTracksPin] = useState<boolean>(Platform.OS === "ios");
-  const hidePinTracking = useRef<ReturnType<typeof setTimeout> | null>(null);
   const markerImage = event.isUserEvent
     ? require("../assets/images/icon-map-user-event.png")
     : require("../assets/images/icon-map-tamotam-event.png");
   const textColor = colorScheme === "dark" ? Colors.dark.text : Colors.light.text;
   const backgroundColor = colorScheme === "dark" ? Colors.dark.background : Colors.light.background;
 
-  useEffect(() => {
-    const fallback: ReturnType<typeof setTimeout> | null =
-      Platform.OS === "ios" ? setTimeout(() => setTracksPin(false), 800) : null;
-    return () => {
-      if (fallback) {
-        clearTimeout(fallback);
-      }
-      if (hidePinTracking.current) {
-        clearTimeout(hidePinTracking.current);
-      }
-    };
-  }, []);
-
   const onPhotoReady = () => {
-    // redraw() nil's the iOS marker view. Doing that while the card is opening
-    // crashes Google Maps. Tracking the info window is enough for the photo.
     setTimeout(() => setTracksInfoWindowChanges(false), 200);
-  };
-
-  const stopPinTracking = () => {
-    if (hidePinTracking.current) {
-      clearTimeout(hidePinTracking.current);
-    }
-    hidePinTracking.current = setTimeout(() => setTracksPin(false), 300);
   };
 
   return (
@@ -104,21 +76,14 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
           ? Number(coordinate.longitude)
           : 5.213,
       }}
+      // A custom child view becomes the iOS icon. Selecting that icon crashes
+      // Google Maps. The pin is a static image, the same as before this card.
+      icon={markerImage}
+      image={markerImage}
       onCalloutPress={() => onSave(event)}
       tracksInfoWindowChanges={tracksInfoWindowChanges}
-      tracksViewChanges={Platform.OS === "ios" ? tracksPin : false}
-      {...(Platform.OS === "android" ? { icon: markerImage, image: markerImage } : {})}
+      tracksViewChanges={false}
     >
-      {Platform.OS === "ios" ? (
-        <View onLayout={stopPinTracking} style={styles.pin}>
-          <Image
-            onLoad={stopPinTracking}
-            resizeMode="contain"
-            source={markerImage}
-            style={styles.pinImage}
-          />
-        </View>
-      ) : null}
       <Callout
         onPress={() => onSave(event)}
         style={[
@@ -163,8 +128,6 @@ export default function EventMapMarker({ colorScheme, coordinate, event, onSave 
               })
             : "No information"}
         </StyledText>
-        {/* A real button inside the Google Maps card installs its own touch
-            handler and crashes the app. The card press saves instead. */}
         <View style={[styles.saveRow, { backgroundColor: textColor }]}>
           <MaterialIcons color={backgroundColor} name="check-circle-outline" size={22} />
           <StyledText style={[styles.saveLabel, { color: backgroundColor }]}>Save</StyledText>
@@ -198,16 +161,6 @@ const styles = StyleSheet.create({
     marginVertical: 8,
     overflow: "hidden",
     width: photoWidth,
-  },
-  pin: {
-    alignItems: "center",
-    height: 48,
-    justifyContent: "center",
-    width: 48,
-  },
-  pinImage: {
-    height: 48,
-    width: 48,
   },
   saveLabel: {
     fontSize: 16,
